@@ -1,13 +1,12 @@
 # AGRO-16 — Despliegue continuo de la API en AWS (EC2 detrás del ALB; RDS; S3).
-# Se dispara al publicar una etiqueta de versión (v1.0.0…) o a mano. Sin llaves de AWS en GitHub:
+# Solo se dispara a mano (workflow_dispatch). El disparo por etiqueta v* queda retirado hasta que el director habilite el
+# despliegue real (AT-03-002, D-07); acciones fijadas por SHA completo (SEG-18). Sin llaves de AWS en GitHub:
 # el job asume el rol de infra/agrotech.yaml por OIDC, solo desde el entorno protegido de GitHub.
 # Variables del entorno de GitHub (Settings → Environments → produccion):
 #   AWS_REGION · AWS_ROL_DESPLIEGUE · ID_SERVIDOR · BUCKET_DESPLIEGUES · API_URL (https://api.agrotech.co)
 name: Desplegar API
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       entorno:
@@ -22,7 +21,6 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   verificar:
@@ -40,8 +38,8 @@ jobs:
       DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/agrotech_test
     defaults: { run: { working-directory: 02_Codigo/agrotech/api } }
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with: { node-version: 22, cache: npm, cache-dependency-path: 02_Codigo/agrotech/api/package-lock.json }
       - run: npm ci
       - run: npm run lint
@@ -53,10 +51,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: ${{ inputs.entorno || 'produccion' }}
+    # id-token solo en este job (OIDC hacia AWS); el resto del flujo es de solo lectura (SEG-18, mínimo privilegio).
+    permissions:
+      contents: read
+      id-token: write
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Nombre de la versión
         id: v
         run: |
@@ -64,7 +66,7 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Empaquetar (api, migraciones e infra; sin node_modules ni secretos)
         run: git archive --format=tar.gz -o version.tar.gz HEAD:02_Codigo/agrotech api db infra
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ vars.AWS_ROL_DESPLIEGUE }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -91,7 +93,7 @@ jobs:
           test "$(echo "$R" | jq -r .Status)" = Success
       - name: Prueba de humo contra el dominio público
         run: |
-          ESPERADA=$(find db/migrations -name "*.sql" -printf "%f\n" | sort | tail -1 | cut -d_ -f1)
+          ESPERADA=$(find 02_Codigo/agrotech/db/migrations -name "*.sql" -printf "%f\n" | sort | tail -1 | cut -d_ -f1)
           for _ in $(seq 1 10); do
             S=$(curl -fsS '${{ vars.API_URL }}/api/v1/salud' || true)
             echo "$S"

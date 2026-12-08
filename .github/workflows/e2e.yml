@@ -2,10 +2,16 @@
 # Ejecuta CP-01…CP-19 contra la API real (HTTP + WebSocket) y la app web compilada en Chromium con tamaño de teléfono.
 #   · Pull request hacia main (puerta de liberación), cada noche y a demanda.
 #   · A demanda también contra un servidor desplegado: indique la URL en "api_url" (staging o producción).
-# Artefactos: informe HTML con trazas, JUnit y la matriz de trazabilidad resultados/informe-cp.md.
+# Artefactos: informe HTML con trazas, JUnit y la matriz de trazabilidad resultados/informe-cp.md (sin el buzón de correos
+# de prueba, SEG-07). Acciones fijadas por SHA completo (SEG-18).
+# Runner fijado en ubuntu-24.04: Playwright 1.56.0 no admite Chromium en Ubuntu 26.04, la imagen de ubuntu-latest desde
+# noviembre de 2026 (AT-03-002, D-01). Se revisa al actualizar Playwright (actividad 4, dependencias).
 name: Pruebas de sistema (E2E)
 
 on:
+  push:
+    # Solo ramas de trabajo de la orquestación (POLITICA_RAMAS); develop y main siguen por PR, cron y a demanda.
+    branches: ['work/at-*']
   pull_request:
     branches: [main]
   schedule:
@@ -27,7 +33,7 @@ permissions:
 jobs:
   e2e:
     name: Playwright (API + interfaz)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
       postgres:
@@ -49,8 +55,8 @@ jobs:
       E2E_API_URL: ${{ inputs.api_url }}
       E2E_WOMPI_SECRETO_EVENTOS: ${{ inputs.api_url && secrets.E2E_WOMPI_SECRETO_EVENTOS || '' }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -76,11 +82,13 @@ jobs:
       - name: Matriz de trazabilidad en el resumen
         if: always()
         run: cat 02_Codigo/agrotech/e2e/resultados/informe-cp.md >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
           name: informe-pruebas-sistema
           path: |
             02_Codigo/agrotech/e2e/informe-html
             02_Codigo/agrotech/e2e/resultados
+            !02_Codigo/agrotech/e2e/resultados/buzon/
+            !02_Codigo/agrotech/e2e/resultados/buzon/**
           retention-days: 30
