@@ -4,8 +4,9 @@
 #   · A demanda también contra un servidor desplegado: indique la URL en "api_url" (staging o producción).
 # Artefactos: informe HTML con trazas, JUnit y la matriz de trazabilidad resultados/informe-cp.md (sin el buzón de correos
 # de prueba, SEG-07). Acciones fijadas por SHA completo (SEG-18).
-# Runner fijado en ubuntu-24.04: Playwright 1.56.0 no admite Chromium en Ubuntu 26.04, la imagen de ubuntu-latest desde
-# noviembre de 2026 (AT-03-002, D-01). Se revisa al actualizar Playwright (actividad 4, dependencias).
+# Runner fijado en ubuntu-24.04: Playwright 1.56.0 no admitía Chromium en Ubuntu 26.04, la imagen de ubuntu-latest desde
+# noviembre de 2026 (AT-03-002, D-01). Con Playwright 1.65.2 (AT-04-002) se mantiene en 24.04, como ci.yml: el cambio de
+# runner se decide aparte y se verifica en GitHub.
 name: Pruebas de sistema (E2E)
 
 on:
@@ -69,6 +70,9 @@ jobs:
           npm ci --prefix 02_Codigo/agrotech/api
           npm ci --prefix 02_Codigo/agrotech/app
           npm ci --prefix 02_Codigo/agrotech/e2e
+      - name: Lint de las pruebas de sistema (CAL-05)
+        working-directory: 02_Codigo/agrotech/e2e
+        run: npm run lint
       - name: Navegador Chromium
         working-directory: 02_Codigo/agrotech/e2e
         run: npx playwright install --with-deps chromium
@@ -82,7 +86,7 @@ jobs:
       - name: Matriz de trazabilidad en el resumen
         if: always()
         run: cat 02_Codigo/agrotech/e2e/resultados/informe-cp.md >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node 24; AT-04-002, CI-NODE20)
         if: always()
         with:
           name: informe-pruebas-sistema

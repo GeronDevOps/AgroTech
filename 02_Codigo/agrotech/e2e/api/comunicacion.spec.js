@@ -92,7 +92,7 @@ test.describe('CU-07 · Panel de ventas', () => {
     const rosa = await crearCuenta(request, { rol: 'PRODUCTOR' });
     const [andres, maria] = await Promise.all([crearCuenta(request), crearCuenta(request)]);
     const papa = await publicar(request, rosa.token, { precio: 85000, stock: 50 });
-    const mora = await publicar(request, rosa.token, { nombre: 'Mora', categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 50 }, 'platano');
+    const mora = await publicar(request, rosa.token, { nombre: 'Mora', categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 50 }, 'mora');
     const crear = async (cuenta, items) => (await json(await pedir(request, cuenta.token, items))).pedidos[0];
 
     const entregados = [

@@ -4,12 +4,17 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Mosaico } from '../../componentes/Mosaico';
 import { BotonGrande } from '../../componentes/BotonGrande';
 import { Aviso } from '../../componentes/Aviso';
+import { Icono } from '../../componentes/Icono';
 import { api } from '../../api/cliente';
 import { useSesion } from '../../sesion/SesionContext';
 import { mensajeDeError } from '../../validacion/cuenta';
-import { colores, espacio, texto } from '../../tema/tema';
+import { marco } from '../../tema/pantalla';
+import { colores, espacio, grosor, medida, radio, tamanoIcono, tipo } from '../../tema/tema';
 
-/** CU-18 paso 1 · Resumen del panel: lo que está esperando una decisión del administrador. */
+/**
+ * CU-18 paso 1 · Resumen del panel: lo que está esperando una decisión del administrador.
+ * Primero las cifras de la plaza; luego, en maíz, lo pendiente de decisión; al final las herramientas.
+ */
 export default function PanelAdministrador() {
   const router = useRouter();
   const { usuario, cerrarSesion } = useSesion();
@@ -18,42 +23,57 @@ export default function PanelAdministrador() {
   useFocusEffect(useCallback(() => {
     api.admin.resumen().then((x) => { setR(x); setError(null); }).catch((err) => setError(mensajeDeError(err)));
   }, []));
+  const pendientes = r ? (r.reportesAbiertos || 0) + (r.productoresPorVerificar || 0) : 0;
 
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      <Text style={styles.saludo} accessibilityRole="header">Hola, {usuario.nombres}</Text>
+    <ScrollView style={marco.pantallaSuperficie} contentContainerStyle={marco.contenido}>
+      <View style={styles.saludoBloque}>
+        <Text style={styles.saludo} accessibilityRole="header">Hola, {usuario.nombres}</Text>
+        <Text style={styles.sub}>Panel de moderación de la asociación</Text>
+      </View>
       {error ? <Aviso mensaje={error} /> : null}
       {r ? (
         <View style={styles.kpis} testID="resumen-admin">
-          <Kpi etiqueta="Productores activos" valor={r.productores} />
-          <Kpi etiqueta="Consumidores activos" valor={r.consumidores} />
-          <Kpi etiqueta="Publicaciones activas" valor={r.publicacionesActivas} />
-          <Kpi etiqueta="Pedidos en curso" valor={r.pedidosEnCurso} />
+          <Kpi icono="productor" etiqueta="Productores activos" valor={r.productores} />
+          <Kpi icono="carrito" etiqueta="Consumidores activos" valor={r.consumidores} />
+          <Kpi icono="producto" etiqueta="Publicaciones activas" valor={r.publicacionesActivas} />
+          <Kpi icono="pedidos" etiqueta="Pedidos en curso" valor={r.pedidosEnCurso} />
         </View>
       ) : null}
+
+      {r && pendientes ? (
+        <View style={styles.urgente}>
+          <Icono nombre="pendiente" tamano={tamanoIcono.l} color={colores.texto} />
+          <Text style={styles.urgenteTexto}>
+            {pendientes === 1 ? 'Hay un asunto esperando su decisión.' : `Hay ${pendientes} asuntos esperando su decisión.`}
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.rejilla}>
-        <Mosaico icono="🚩" titulo="Reportes" color={colores.mosaicos.productos}
+        <Mosaico icono="reportar" titulo="Reportes" color={colores.mosaicos.productos}
           detalle={r && r.reportesAbiertos ? `${r.reportesAbiertos} por revisar` : null} alerta={!!(r && r.reportesAbiertos)}
           onPress={() => router.push('/administrador/reportes')} />
-        <Mosaico icono="✔" titulo="Verificar productores" color={colores.mosaicos.publicar}
+        <Mosaico icono="verificado" titulo="Verificar productores" color={colores.mosaicos.publicar}
           detalle={r && r.productoresPorVerificar ? `${r.productoresPorVerificar} pendientes` : null} alerta={!!(r && r.productoresPorVerificar)}
           onPress={() => router.push({ pathname: '/administrador/usuarios', params: { vista: 'verificar' } })} />
-        <Mosaico icono="👥" titulo="Usuarios" color={colores.mosaicos.ventas}
+        <Mosaico icono="usuarios" titulo="Usuarios" color={colores.mosaicos.ventas}
           detalle={r && r.cuentasSuspendidas ? `${r.cuentasSuspendidas} suspendidas` : null}
           onPress={() => router.push('/administrador/usuarios')} />
-        <Mosaico icono="🔒" titulo="Supresión de datos" color={colores.mosaicos.mensajes}
+        <Mosaico icono="privacidad" titulo="Supresión de datos" color={colores.mosaicos.mensajes}
           detalle={r && r.supresionesEnTramite ? `${r.supresionesEnTramite} en trámite` : null}
           onPress={() => router.push('/administrador/supresiones')} />
-        <Mosaico icono="📜" titulo="Bitácora" color={colores.mosaicos.pedidos} onPress={() => router.push('/administrador/bitacora')} />
+        <Mosaico icono="bitacora" titulo="Bitácora" color={colores.mosaicos.pedidos} onPress={() => router.push('/administrador/bitacora')} />
       </View>
-      <BotonGrande titulo="Cerrar sesión" variante="secundario" onPress={cerrarSesion} />
+      <BotonGrande titulo="Cerrar sesión" icono="salir" variante="secundario" onPress={cerrarSesion} />
     </ScrollView>
   );
 }
 
-function Kpi({ etiqueta, valor }) {
+function Kpi({ icono, etiqueta, valor }) {
   return (
     <View style={styles.kpi} accessible accessibilityLabel={`${etiqueta}: ${valor}`}>
+      <Icono nombre={icono} tamano={tamanoIcono.m} color={colores.primario} />
       <Text style={styles.kpiValor}>{valor}</Text>
       <Text style={styles.kpiEtiqueta}>{etiqueta}</Text>
     </View>
@@ -61,12 +81,20 @@ function Kpi({ etiqueta, valor }) {
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.m, maxWidth: 960, width: '100%', alignSelf: 'center' },
-  saludo: { fontSize: texto.grande, fontWeight: '700', color: colores.texto, marginVertical: espacio.m },
-  kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m },
-  kpi: { flexGrow: 1, flexBasis: 140, backgroundColor: colores.superficie, borderRadius: 12, padding: espacio.m },
-  kpiValor: { fontSize: texto.grande, fontWeight: '800', color: colores.primario },
-  kpiEtiqueta: { fontSize: texto.pequeno, color: colores.textoSecundario },
-  rejilla: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.m, marginBottom: espacio.l },
+  saludoBloque: { gap: espacio.xxs, marginTop: espacio.s },
+  saludo: { ...tipo.grande },
+  sub: { ...tipo.pequeno },
+  kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
+  kpi: {
+    flexGrow: 1, flexBasis: medida.columnaTexto, backgroundColor: colores.fondo, borderRadius: radio.tarjeta, padding: espacio.m,
+    borderWidth: grosor.fino, borderColor: colores.divisor, gap: espacio.xxs,
+  },
+  kpiValor: { ...tipo.grande, color: colores.primarioOscuro },
+  kpiEtiqueta: { ...tipo.pequeno },
+  urgente: {
+    flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: colores.maizClaro, borderRadius: radio.tarjeta,
+    padding: espacio.m, borderLeftWidth: grosor.franja, borderLeftColor: colores.maiz,
+  },
+  urgenteTexto: { ...tipo.cuerpoFuerte, flex: 1 },
+  rejilla: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.m },
 });

@@ -63,6 +63,9 @@ describe('CU-02 + CU-17 · Publicar sin señal (CA-04)', () => {
       'GET /productos/mios': () => [200, { productos: publicados }],
       'GET /sync/pull': () => [200, pull(publicados)],
     });
+    // O-2 (AT-05-002): abrir la sesión de otra cuenta en el teléfono ya vació la carpeta de la cola; aquí se mide solo
+    // lo que borra la publicación.
+    global.__archivosBorrados.length = 0;
     await modoAvion();
     await llenarPublicacion();
     await pulsar('Publicar');
@@ -95,6 +98,7 @@ describe('CU-02 + CU-17 · Publicar sin señal (CA-04)', () => {
       'GET /productos/mios': () => [200, { productos: [] }],
       'GET /sync/pull': () => [200, pull()],
     });
+    global.__archivosBorrados.length = 0; // ver la prueba anterior (O-2)
     await modoAvion();
     await llenarPublicacion();
     await pulsar('Publicar');
@@ -222,7 +226,7 @@ describe('CU-03 / CU-04 / CU-15 + CU-17 · Consultar sin señal', () => {
     expect(await screen.findByText('Cebolla junca')).toBeTruthy();
     expect(screen.getByText('Yuca')).toBeTruthy();
     expect(screen.queryByText('Papa pastusa')).toBeNull();
-    expect(screen.getByText('2 productos')).toBeTruthy();
+    expect(screen.getByText('2 productos en Ocaña')).toBeTruthy(); // AT-07-001: el resumen nombra el municipio filtrado
     expect(screen.getByTestId('aviso-sin-senal')).toHaveTextContent(/sincronizado hoy \d{2}:\d{2}.*Puede agregar al carrito/);
   });
 
@@ -241,8 +245,8 @@ describe('CU-03 / CU-04 / CU-15 + CU-17 · Consultar sin señal', () => {
       'GET /pedidos/ped-1': () => [200, { pedido }],
     };
     let app = await abrirComo(usuarioAndres, '/consumidor/producto/p-papa', manejadores);
-    await pulsar('🛒 Agregar al carrito');
-    await pulsar('🛒 Ver carrito');
+    await pulsar('Agregar al carrito');
+    await pulsar('Ver carrito');
     await fireEvent.changeText(await screen.findByLabelText('Punto de entrega'), 'Parque');
     await fireEvent.press(screen.getByRole('radio', { name: 'Mañana' }));
     await pulsar('Confirmar pedido');
@@ -335,5 +339,28 @@ describe('Motor de sincronización (protocolo push/pull)', () => {
     expect(llamadas[2].consulta).toEqual({ desde: AHORA });
     const { productos } = await catalogoLocal({});
     expect(productos.map((p) => [p.id, p.precio])).toEqual([['p-a', 1]]);
+  });
+
+  test('R-09: con más de 20 páginas la marca queda en el cursor pendiente y el ciclo siguiente continúa desde ahí', async () => {
+    const cursor = (n) => ({ desde: `2026-10-11T14:00:${String(n).padStart(2, '0')}.000000Z`, despuesDe: `p-${n}` });
+    let ronda = 1;
+    const llamadas = apiFalsa({
+      'GET /sync/pull': ({ consulta }) => {
+        if (ronda === 2) return [200, pull([], { completa: false, servidorEn: '2026-10-11T16:00:00.000Z' })];
+        const n = consulta.despuesDe ? Number(consulta.despuesDe.slice(2)) + 1 : 0;
+        return [200, pull([productoApi({ id: `p-${n}`, nombre: `P${n}` })], { completa: n === 0, hayMas: true, siguiente: cursor(n) })];
+      },
+    });
+
+    const pulls = () => llamadas.filter((l) => l.clave.startsWith('GET /sync/pull'));
+    await sincronizarAhora();
+    expect(pulls()).toHaveLength(20);
+    // La página 21 quedó pendiente: la marca no salta a servidorEn (eso perdería los productos que faltan).
+    expect(await leerMeta('ultima_sincronizacion')).toBe(cursor(19).desde);
+
+    ronda = 2;
+    await sincronizarAhora();
+    expect(pulls()[20].consulta).toEqual({ desde: cursor(19).desde });
+    expect(await leerMeta('ultima_sincronizacion')).toBe('2026-10-11T16:00:00.000Z');
   });
 });

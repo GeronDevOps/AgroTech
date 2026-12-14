@@ -5,6 +5,7 @@
   "description": "AGRO-14 · Pruebas de sistema automatizadas (caja negra): casos CP-01…CP-30 y banco de pruebas BP-001…BP-103 sobre la API REST, el WebSocket y la app (vista web).",
   "scripts": {
     "preparar": "node soporte/preparar.js",
+    "lint": "eslint .",
     "test": "playwright test",
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --project=ui",
@@ -14,7 +15,10 @@
   },
   "license": "UNLICENSED",
   "devDependencies": {
-    "@playwright/test": "^1.56.0",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "eslint": "10.16.0",
+    "globals": "17.13.0",
     "ws": "^8.22.0"
   }
 }

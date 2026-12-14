@@ -46,7 +46,7 @@ bp('BP-090', async ({ page, api }) => {
 bp('BP-091', async ({ page, api }) => {
   const m = marca();
   const rosa = await crearCuenta(api, { rol: 'PRODUCTOR' });
-  await publicar(api, rosa.token, { nombre: `Mora ${m}`, categoria: 'FRUTAS', unidad: 'kg', precio: 4500 }, 'platano');
+  await publicar(api, rosa.token, { nombre: `Mora ${m}`, categoria: 'FRUTAS', unidad: 'kg', precio: 4500 }, 'mora');
   await publicar(api, rosa.token, { nombre: `Papa ${m}` });
   const andres = await crearCuenta(api);
   await entrar(page, andres.correo);
@@ -73,10 +73,10 @@ bp('BP-092', async ({ page, api }) => {
   await page.getByLabel('Buscar productos').fill(nombre);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   await page.getByRole('button', { name: new RegExp(`^${nombre}`) }).click();
-  await page.getByRole('button', { name: '🛒 Agregar al carrito' }).click();
+  await page.getByRole('button', { name: 'Agregar al carrito' }).click();
   await expect(page.getByTestId('aviso-agregado')).toBeVisible();
   await captura(page, 'producto agregado');
-  await page.getByRole('button', { name: '🛒 Ver carrito' }).click();
+  await page.getByRole('button', { name: 'Ver carrito' }).click();
   await page.getByLabel('Punto de entrega').fill('Parque principal de Pamplona');
   await page.getByRole('radio', { name: /Mañana/ }).click();
   await captura(page, 'carrito listo');
@@ -92,9 +92,15 @@ bp('BP-093', async ({ page, api }) => {
   const rosa = await crearCuenta(api, { rol: 'PRODUCTOR' });
   await publicar(api, rosa.token, { nombre: `Papa ${m}` });
   const andres = await crearCuenta(api);
+  // Primera sincronización (copia local del catálogo): se pagina de 500 en 500, del más antiguo al más reciente, y la base
+  // acumula publicaciones, así que la de esta prueba llega en la última página (`hayMas: false`). Una espera fija de 2 s
+  // cortaba la red a mitad de la descarga (AT-05-002, misma causa que CP-17 en ui/ayudas.js).
+  const ultimaPagina = page.waitForResponse(async (r) => r.url().includes('/api/v1/sync/pull') && r.status() === 200
+    && !(await r.json().catch(() => ({}))).hayMas, { timeout: 30_000 });
   await entrar(page, andres.correo);
   await expect(tarjetas(page).first()).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(2000); // primera sincronización: copia local del catálogo
+  await ultimaPagina;
+  await page.waitForTimeout(1000); // escritura de la última página en la base local del teléfono
   await red(page, false);
   // La app web no tiene service worker: sin red no se recarga la página, se consulta el catálogo dentro de la app.
   await page.getByLabel('Buscar productos').fill(`Papa ${m}`);
@@ -157,7 +163,7 @@ bp('BP-097', async ({ page, api }) => {
   await entrar(page, rosa.correo);
   await page.getByRole('button', { name: /^Mis productos/ }).click();
   await page.getByRole('button', { name: new RegExp(`^${nombre}`) }).click();
-  await page.getByRole('button', { name: '🗑 Retirar publicación' }).click();
+  await page.getByRole('button', { name: 'Retirar publicación' }).click();
   await captura(page, 'confirmar retiro');
   await page.getByRole('button', { name: 'Sí, retirar' }).click();
   await expect(page.getByTestId('aviso-editar')).toContainText('en curso', { timeout: 10_000 });
@@ -179,9 +185,11 @@ bp('BP-098', async ({ page, api }) => {
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   await page.getByRole('button', { name: new RegExp(`^Luis ${apellido}, productor`) }).click();
   await captura(page, 'ficha del productor');
-  await page.getByRole('button', { name: '✔ Marcar como productor verificado' }).click();
+  await page.getByRole('button', { name: 'Marcar como productor verificado' }).click();
   await expect(page.getByTestId('aviso-usuario-admin')).toContainText('Productor verificado', { timeout: 10_000 });
-  await expect(page.getByRole('heading', { name: new RegExp(`Luis ${apellido} ✔`) })).toBeVisible();
+  // El sello ya no es un símbolo pegado al nombre (AT-08-001): es una etiqueta con icono y la palabra «Verificado».
+  await expect(page.getByRole('heading', { name: new RegExp(`Luis ${apellido}`) })).toBeVisible();
+  await expect(page.getByTestId('sello-verificado')).toContainText('Verificado');
   await captura(page, 'productor verificado');
 });
 

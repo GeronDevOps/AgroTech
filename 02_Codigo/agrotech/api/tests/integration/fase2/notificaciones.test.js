@@ -41,13 +41,20 @@ describe('CU-16 · Notificaciones push de pedidos y mensajes (RF-16 · AGRO-27)'
 
     await conPush.post(rosa.token, `/pedidos/${p.id}/mensajes`, { id: crypto.randomUUID(), contenido: 'Mañana le llevo la papa a las 9' });
     await conPush.hasta(async () => enviados.some((m) => m.datos.tipo === 'MENSAJE'));
-    expect(enviados.find((m) => m.datos.tipo === 'MENSAJE')).toMatchObject({ titulo: '💬 Rosa P.', cuerpo: 'Mañana le llevo la papa a las 9', datos: { idPedido: p.id, abrir: 'CHAT' } });
+    // O-1 (AT-05-002): el push no lleva el nombre ni el texto del mensaje; la bandeja y el chat sí.
+    expect(enviados.find((m) => m.datos.tipo === 'MENSAJE')).toMatchObject({
+      titulo: '💬 Mensaje nuevo', cuerpo: 'Tiene un mensaje nuevo en un pedido.', datos: { idPedido: p.id, abrir: 'CHAT', idDestinatario: andres.id },
+    });
 
     await conPush.post(andres.token, `/pedidos/${p.id}/cancelar`, { motivo: 'Ya compré en la plaza' });
     await conPush.hasta(async () => enviados.some((m) => m.datos.tipo === 'PEDIDO_CANCELADO'));
     const cancelado = enviados.find((m) => m.datos.tipo === 'PEDIDO_CANCELADO');
     expect(cancelado.token).toBe('fcm-rosa-0123456789-abcdefghijklmnopq'); // solo la contraparte
-    expect(cancelado.cuerpo).toContain('Ya compré en la plaza');
+    expect(cancelado.cuerpo).not.toContain('Ya compré en la plaza');
+    const texto = JSON.stringify(enviados);
+    for (const dato of ['Rosa', 'Andres', 'Mañana le llevo', 'Papa pastusa', 'Ya compré']) expect(texto).not.toContain(dato);
+    const bandeja = (await conPush.get(rosa.token, '/notificaciones')).body.notificaciones;
+    expect(bandeja.find((n) => n.tipo === 'PEDIDO_CANCELADO').cuerpo).toContain('Ya compré en la plaza');
   });
 
   test('A1/A3: todo aviso queda en la bandeja interna; se cuentan y marcan los no leídos', async () => {

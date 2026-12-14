@@ -81,19 +81,19 @@ test('CP-22 (UI): consultar mis datos y pedir que los borren; la sesión se cier
 test('CP-23 (UI): pausar y reactivar una publicación desde «Mis productos»', { tag: '@CP-23' }, async ({ page, api }) => {
   const rosa = await crearCuenta(api, { rol: 'PRODUCTOR', nombres: 'Rosa' });
   const nombre = `Mora ${marca()}`;
-  await publicar(api, rosa.token, { nombre, categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 8 }, 'platano');
+  await publicar(api, rosa.token, { nombre, categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 8 }, 'mora');
   await entrar(page, rosa.correo);
   await page.getByRole('button', { name: /^Mis productos/ }).click();
   await page.getByRole('button', { name: new RegExp(`^${nombre}`) }).click();
   await evidencia(page, 'estado de la publicacion');
-  await page.getByRole('button', { name: '⏸ Pausar publicación' }).click();
+  await page.getByRole('button', { name: 'Pausar publicación' }).click();
   await expect(page.getByTestId('aviso-editar')).toContainText('pausada');
   await evidencia(page, 'publicacion pausada');
   const comprador = await crearCuenta(api);
   expect((await json(await api.get(`productos?q=${encodeURIComponent(nombre)}`, { headers: auth(comprador.token) }))).total).toBe(0);
-  await page.getByRole('button', { name: '▶ Reactivar publicación' }).click();
+  await page.getByRole('button', { name: 'Reactivar publicación' }).click();
   await expect(page.getByTestId('aviso-editar')).toContainText('reactivada');
-  await page.getByRole('button', { name: '🗑 Retirar publicación' }).click();
+  await page.getByRole('button', { name: 'Retirar publicación' }).click();
   await expect(page.getByTestId('confirmar-retiro')).toBeVisible();
   await evidencia(page, 'confirmar retiro');
 });
@@ -129,8 +129,8 @@ test.describe('CU-12 con la ubicación del teléfono (Ocaña)', () => {
     const m = marca();
     const ocana = await crearCuenta(api, { rol: 'PRODUCTOR', municipio: 'Ocaña' });
     const pamplona = await crearCuenta(api, { rol: 'PRODUCTOR', municipio: 'Pamplona' });
-    await publicar(api, pamplona.token, { nombre: `Tomate ${m} de Pamplona`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Pamplona' }, 'cebolla');
-    await publicar(api, ocana.token, { nombre: `Tomate ${m} de Ocaña`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Ocaña' }, 'cebolla');
+    await publicar(api, pamplona.token, { nombre: `Tomate ${m} de Pamplona`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Pamplona' }, 'tomate');
+    await publicar(api, ocana.token, { nombre: `Tomate ${m} de Ocaña`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Ocaña' }, 'tomate');
     const andres = await crearCuenta(api, { municipio: 'Pamplona' });
     await entrar(page, andres.correo);
     await page.getByLabel('Buscar productos').fill(`tomate ${m}`);
@@ -251,7 +251,17 @@ test('CP-30 (UI): el administrador revisa el reporte en el panel web y oculta la
   await expect(page.getByTestId('resumen-admin')).toBeVisible({ timeout: 15_000 });
   await evidencia(page, 'panel de administracion');
   await page.getByRole('button', { name: /^Reportes/ }).click();
-  await page.getByRole('button', { name: new RegExp(`^Reporte de Publicación: Publicación engañosa, contra Luis`) }).last().click();
+  // CP-30 (AT-05-002, causa raíz): la base de E2E acumula reportes abiertos de ejecuciones anteriores y la cola va del
+  // más antiguo al más reciente, así que el de esta prueba queda al final. Se identifica por su descripción única
+  // (no con .last()) y se pide la página siguiente hasta encontrarlo (R-29: la cola se pagina de a 30).
+  const reporte = page.getByRole('button', { name: /^Reporte de Publicación: Publicación engañosa, contra Luis/ })
+    .filter({ hasText: `La foto de ${nombre} no corresponde` });
+  await expect(page.getByTestId('reportes-total')).toBeVisible();
+  const aparece = () => reporte.waitFor({ state: 'attached', timeout: 2_000 }).then(() => true, () => false);
+  for (let i = 0; i < 40 && !(await aparece()); i += 1) {
+    await page.getByRole('button', { name: 'Cargar más' }).click(); // falla con un mensaje claro si ya no hay más páginas
+  }
+  await reporte.click();
   await expect(page.getByTestId('contenido-producto')).toContainText(nombre);
   await evidencia(page, 'reporte con contenido e historial');
   await page.getByRole('radio', { name: 'Ocultar contenido' }).click();
@@ -263,6 +273,8 @@ test('CP-30 (UI): el administrador revisa el reporte en el panel web y oculta la
   await page.goBack();
   await page.goBack();
   await page.getByRole('button', { name: /^Bitácora/ }).click();
-  await expect(page.getByText(/MODERACION_OCULTAR/).first()).toBeVisible();
+  // AT-08-001: la bitácora muestra los códigos en palabras (MODERACION_OCULTAR → «Moderación: ocultar»). La API sigue
+  // guardando el código, que comprueba api/fase2.spec.js (CP-30).
+  await expect(page.getByText(/^Moderación: ocultar$/).first()).toBeVisible();
   await evidencia(page, 'bitacora de auditoria');
 });

@@ -1,15 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colores, espacio, texto } from '../tema/tema';
+import { Icono } from './Icono';
+import { colores, espacio, grosor, radio, tamanoIcono, tipo } from '../tema/tema';
 
 const TIPOS = {
-  error: { fondo: '#FFEBEE', borde: colores.error, texto: '#8E0000', icono: '!' },
-  info: { fondo: colores.primarioClaro, borde: colores.primario, texto: colores.enLineaTexto, icono: 'i' },
-  sinSenal: { fondo: colores.sinSenal, borde: colores.sinSenalTexto, texto: colores.sinSenalTexto, icono: '⚠' },
+  error: { fondo: colores.errorClaro, borde: colores.error, texto: colores.errorTexto, icono: 'alerta' },
+  info: { fondo: colores.primarioClaro, borde: colores.primario, texto: colores.primarioOscuro, icono: 'info' },
+  exito: { fondo: colores.primarioClaro, borde: colores.primario, texto: colores.primarioOscuro, icono: 'aprobado' },
+  sinSenal: { fondo: colores.sinSenal, borde: colores.sinSenalTexto, texto: colores.sinSenalTexto, icono: 'sinSenal' },
 };
 
-/** Mensaje destacado con ícono y texto (nunca solo color). Los lectores de pantalla lo anuncian. */
-export function Aviso({ tipo = 'error', mensaje, children, testID }) {
-  const t = TIPOS[tipo];
+/**
+ * Mensaje destacado con icono y texto (nunca solo color). Los lectores de pantalla lo anuncian.
+ * Tipos: error, info, exito y sinSenal. Una franja lateral marca el tipo; el resto del borde es fino.
+ */
+export function Aviso({ tipo: clase = 'error', mensaje, children, testID }) {
+  const t = TIPOS[clase] || TIPOS.error;
   return (
     <View
       accessibilityRole="alert"
@@ -17,7 +22,7 @@ export function Aviso({ tipo = 'error', mensaje, children, testID }) {
       testID={testID}
       style={[styles.caja, { backgroundColor: t.fondo, borderColor: t.borde }]}
     >
-      <Text style={[styles.icono, { color: t.texto }]} importantForAccessibility="no">{t.icono}</Text>
+      <Icono nombre={t.icono} tamano={tamanoIcono.m} color={t.texto} style={styles.icono} />
       <View style={styles.cuerpo}>
         <Text style={[styles.texto, { color: t.texto }]}>{mensaje}</Text>
         {children}
@@ -27,8 +32,11 @@ export function Aviso({ tipo = 'error', mensaje, children, testID }) {
 }
 
 const styles = StyleSheet.create({
-  caja: { flexDirection: 'row', borderWidth: 2, borderRadius: 12, padding: espacio.m, marginBottom: espacio.m },
-  icono: { fontSize: texto.titulo, fontWeight: '800', width: 28 },
+  caja: {
+    flexDirection: 'row', gap: espacio.s, borderWidth: grosor.fino, borderLeftWidth: grosor.franja, borderRadius: radio.control,
+    padding: espacio.m, marginBottom: espacio.m,
+  },
+  icono: { marginTop: espacio.xxs },
   cuerpo: { flex: 1 },
-  texto: { fontSize: texto.base, fontWeight: '600' },
+  texto: { ...tipo.cuerpoFuerte },
 });

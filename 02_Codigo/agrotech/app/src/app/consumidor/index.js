@@ -8,9 +8,12 @@ import { Aviso } from '../../componentes/Aviso';
 import { AvisoSinSenal } from '../../componentes/AvisoSinSenal';
 import { HojaSeleccion } from '../../componentes/HojaSeleccion';
 import { TarjetaProducto } from '../../componentes/TarjetaProducto';
+import { EstadoVacio } from '../../componentes/EstadoVacio';
+import { Icono } from '../../componentes/Icono';
 import { api } from '../../api/cliente';
 import { catalogoLocal, guardarProductos } from '../../local/cache';
 import { useConexion } from '../../hooks/useConexion';
+import { useEstrecho } from '../../hooks/useEstrecho';
 import { CATEGORIAS, categoria as datosCategoria } from '../../datos/catalogo';
 import { MUNICIPIOS } from '../../datos/municipios';
 import { useCarrito } from '../../carrito/CarritoContext';
@@ -18,7 +21,7 @@ import { formatoPesos, leerNumero } from '../../utilidades/formato';
 import { ORDENES, RADIOS } from '../../datos/fase2';
 import { ubicacionDelTelefono } from '../../ubicacion/ubicacion';
 import { mensajeDeError } from '../../validacion/cuenta';
-import { colores, espacio, texto, toque } from '../../tema/tema';
+import { colores, elevacion, espacio, grosor, movimiento, radio, tamanoIcono, tipo, toque } from '../../tema/tema';
 
 const TAMANO_PAGINA = 20; // RNF-01: primera página de 20 productos con miniaturas
 const SIN_FILTROS = { municipio: null, categoria: null, precioMin: null, precioMax: null, q: null, orden: 'recientes', radioKm: null };
@@ -48,6 +51,7 @@ export default function Catalogo() {
   const [error, setError] = useState(null);
   const [desdeCache, setDesdeCache] = useState(false);
   const { enLinea } = useConexion();
+  const estrecho = useEstrecho();
   const enLineaRef = useRef(enLinea);
   useEffect(() => { enLineaRef.current = enLinea; }, [enLinea]);
   const [hoja, setHoja] = useState(null); // 'municipio' | 'categoria' | 'precio' | 'orden' | 'radio'
@@ -129,31 +133,33 @@ export default function Catalogo() {
 
   return (
     <View style={styles.pantalla}>
-      <View style={styles.buscador}>
-        <TextInput
-          value={busqueda}
-          onChangeText={setBusqueda}
-          onSubmitEditing={buscar}
-          placeholder="Buscar: papa, café, mora…"
-          placeholderTextColor={colores.textoSecundario}
-          accessibilityLabel="Buscar productos"
-          returnKeyType="search"
-          style={styles.buscadorEntrada}
-        />
-        <Pressable accessibilityRole="button" accessibilityLabel="Buscar" onPress={buscar} style={styles.buscadorBoton}>
-          <Text style={styles.buscadorIcono}>🔎</Text>
-        </Pressable>
-        {filtros.q ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Quitar búsqueda" onPress={limpiarBusqueda} style={styles.buscadorBoton}>
-            <Text style={styles.buscadorIcono}>✕</Text>
+      <View style={styles.cabecera}>
+        <View style={[styles.buscador, errorBusqueda && styles.buscadorError]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Buscar" onPress={buscar} style={styles.buscadorBoton}>
+            <Icono nombre="buscar" tamano={tamanoIcono.l} color={colores.texto} />
           </Pressable>
-        ) : null}
+          <TextInput
+            value={busqueda}
+            onChangeText={setBusqueda}
+            onSubmitEditing={buscar}
+            placeholder="Papa, café, mora…"
+            placeholderTextColor={colores.textoSecundario}
+            accessibilityLabel="Buscar productos"
+            returnKeyType="search"
+            style={styles.buscadorEntrada}
+          />
+          {filtros.q ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Quitar búsqueda" onPress={limpiarBusqueda} style={styles.buscadorBoton}>
+              <Icono nombre="cerrar" tamano={tamanoIcono.m} color={colores.textoSecundario} />
+            </Pressable>
+          ) : null}
+        </View>
+        {errorBusqueda ? <Text style={styles.errorBusqueda} accessibilityLiveRegion="polite">{errorBusqueda}</Text> : null}
       </View>
-      {errorBusqueda ? <Text style={styles.errorBusqueda}>{errorBusqueda}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.barraFiltros} contentContainerStyle={styles.filtros}>
-        <Filtro texto={filtros.municipio || 'Municipio'} activo={!!filtros.municipio} onPress={() => setHoja('municipio')} />
-        <Filtro texto={filtros.categoria ? datosCategoria(filtros.categoria).nombre : 'Categoría'} activo={!!filtros.categoria} onPress={() => setHoja('categoria')} />
-        <Filtro texto={textoPrecio} activo={filtros.precioMin !== null || filtros.precioMax !== null} onPress={() => setHoja('precio')} />
+        <Filtro icono="lugar" texto={filtros.municipio || 'Municipio'} activo={!!filtros.municipio} onPress={() => setHoja('municipio')} />
+        <Filtro icono="producto" texto={filtros.categoria ? datosCategoria(filtros.categoria).nombre : 'Categoría'} activo={!!filtros.categoria} onPress={() => setHoja('categoria')} />
+        <Filtro icono="precio" texto={textoPrecio} activo={filtros.precioMin !== null || filtros.precioMax !== null} onPress={() => setHoja('precio')} />
         <Filtro texto={textoOrden} etiqueta="Orden" activo={filtros.orden !== 'recientes'} onPress={() => setHoja('orden')} />
         {filtros.orden === 'cercania' ? <Filtro texto={textoRadio} etiqueta="Radio" activo={filtros.radioKm !== null} onPress={() => setHoja('radio')} /> : null}
       </ScrollView>
@@ -161,7 +167,9 @@ export default function Catalogo() {
       <FlatList
         data={productos}
         keyExtractor={(p) => p.id}
-        numColumns={2}
+        // Con poco ancho (letra grande o pantalla pequeña) una columna: el nombre del producto no se corta.
+        key={estrecho ? 'una-columna' : 'dos-columnas'}
+        numColumns={estrecho ? 1 : 2}
         contentContainerStyle={styles.lista}
         onEndReachedThreshold={0.5}
         onEndReached={() => { if (hayMas && !cargando && !error) pedir(filtros, pagina + 1); }}
@@ -171,26 +179,34 @@ export default function Catalogo() {
             {desdeCache ? <AvisoSinSenal detalle={filtros.q ? 'Buscamos en la copia del teléfono: puede estar desactualizada.' : 'Puede agregar al carrito; para comprar necesita conexión.'} /> : null}
             {avisoUbicacion ? <Aviso tipo="sinSenal" mensaje={avisoUbicacion} testID="aviso-ubicacion" /> : null}
             {!desdeCache && extra.ubicacion && filtros.orden === 'cercania' ? (
-              <Text style={styles.conteo} testID="origen-cercania">📍 Distancias desde {extra.ubicacion.origen === 'TELEFONO' ? 'su ubicación actual' : `su municipio (${extra.ubicacion.municipio})`}</Text>
+              <View style={styles.dato}>
+                <Icono nombre="lugar" tamano={tamanoIcono.s} color={colores.textoSecundario} />
+                <Text style={styles.conteo} testID="origen-cercania">Distancias desde {extra.ubicacion.origen === 'TELEFONO' ? 'su ubicación actual' : `su municipio (${extra.ubicacion.municipio})`}</Text>
+              </View>
             ) : null}
             {avisoError}
-            {total !== null && productos.length ? <Text style={styles.conteo}>{total} {total === 1 ? 'producto' : 'productos'}</Text> : null}
+            {total !== null && productos.length ? (
+              <Text style={styles.resumen} accessibilityRole="header">
+                {total} {total === 1 ? 'producto' : 'productos'}{filtros.municipio ? ` en ${filtros.municipio}` : ''}
+              </Text>
+            ) : null}
           </>
         )}
         renderItem={({ item }) => (
           <TarjetaProducto producto={item} onPress={() => router.push(`/consumidor/producto/${item.id}`)} />
         )}
         ListEmptyComponent={!cargando && !error ? (
-          <View style={styles.vacio} testID="catalogo-vacio">
-            <Text style={styles.vacioIcono} importantForAccessibility="no">🔎</Text>
-            <Text style={styles.vacioTexto}>
-              {filtros.q ? `No encontramos «${filtros.q}».` : filtros.radioKm ? `No hay productores a menos de ${filtros.radioKm} km.` : hayFiltros ? 'No hay productos con esos filtros.' : desdeCache ? 'Aún no hay productos guardados en el teléfono. Conéctese una vez para descargar el catálogo.' : 'Todavía no hay productos publicados.'}
-            </Text>
+          <EstadoVacio
+            testID="catalogo-vacio"
+            icono={desdeCache ? 'sinSenal' : hayFiltros ? 'buscar' : 'brote'}
+            titulo={filtros.q ? `No encontramos «${filtros.q}».` : filtros.radioKm ? `No hay productores a menos de ${filtros.radioKm} km.` : hayFiltros ? 'No hay productos con esos filtros.' : desdeCache ? 'Aún no hay productos guardados en el teléfono.' : 'Todavía no hay productos publicados.'}
+            mensaje={desdeCache && !hayFiltros ? 'Conéctese una vez para descargar el catálogo.' : null}
+          >
             {extra.sugerencias && extra.sugerencias.length ? (
               <View style={styles.sugerencias} testID="sugerencias">
-                <Text style={styles.vacioTexto}>Pruebe con estas categorías:</Text>
+                <Text style={styles.sugerenciasTitulo}>Pruebe con estas categorías:</Text>
                 {extra.sugerencias.map((c) => (
-                  <BotonGrande key={c} titulo={`${datosCategoria(c).icono} ${datosCategoria(c).nombre}`} variante="secundario"
+                  <BotonGrande key={c} titulo={datosCategoria(c).nombre} icono={datosCategoria(c).icono} variante="secundario"
                     onPress={() => { setBusqueda(''); pedir({ ...filtros, q: null, categoria: c }, 1); }} />
                 ))}
               </View>
@@ -198,17 +214,17 @@ export default function Catalogo() {
             {extra.ampliarRadio ? (
               <BotonGrande titulo={`Ampliar a ${extra.ampliarRadio.sugeridoKm} km`} onPress={() => pedir({ ...filtros, radioKm: extra.ampliarRadio.sugeridoKm }, 1)} />
             ) : null}
-            {hayFiltros ? <BotonGrande titulo="Limpiar filtros" variante="secundario" onPress={() => { setBusqueda(''); pedir(SIN_FILTROS, 1); }} /> : null}
-          </View>
+            {hayFiltros ? <BotonGrande titulo="Limpiar filtros" icono="cerrar" variante="secundario" onPress={() => { setBusqueda(''); pedir(SIN_FILTROS, 1); }} /> : null}
+          </EstadoVacio>
         ) : null}
         ListFooterComponent={cargando ? <ActivityIndicator style={styles.pie} color={colores.primario} /> : null}
       />
 
-      <View style={styles.barraInferior}>
-        <Accion icono="🛒" texto={cantidadProductos ? `Mi carrito (${cantidadProductos})` : 'Mi carrito'} onPress={() => router.push('/consumidor/carrito')} />
-        <Accion icono="▤" texto="Mis pedidos" onPress={() => router.push('/consumidor/pedidos')} />
-        <Accion icono="💬" texto="Mensajes" onPress={() => router.push('/consumidor/mensajes')} />
-        <Accion icono="👤" texto="Mi cuenta" onPress={() => router.push('/consumidor/cuenta')} />
+      <View style={[styles.barraInferior, estrecho && styles.barraInferiorEstrecha]}>
+        <Accion estrecho={estrecho} icono="carrito" texto={cantidadProductos ? `Mi carrito (${cantidadProductos})` : 'Mi carrito'} visible="Carrito" contador={cantidadProductos} onPress={() => router.push('/consumidor/carrito')} />
+        <Accion estrecho={estrecho} icono="pedidos" texto="Mis pedidos" visible="Pedidos" onPress={() => router.push('/consumidor/pedidos')} />
+        <Accion estrecho={estrecho} icono="mensajes" texto="Mensajes" onPress={() => router.push('/consumidor/mensajes')} />
+        <Accion estrecho={estrecho} icono="cuenta" texto="Mi cuenta" visible="Cuenta" onPress={() => router.push('/consumidor/cuenta')} />
       </View>
 
       <HojaSeleccion
@@ -236,26 +252,39 @@ export default function Catalogo() {
   );
 }
 
-function Filtro({ texto: t0, etiqueta, activo, onPress }) {
+/** Chip de filtro: icono, valor elegido y flecha. Activo = borde verde, fondo brote y marca de verificación (no solo color). */
+function Filtro({ texto: t0, etiqueta, activo, onPress, icono }) {
   const t = etiqueta ? `${etiqueta}: ${t0}` : t0;
+  const color = activo ? colores.primarioOscuro : colores.texto;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={etiqueta ? t : `Filtro ${t}`}
       accessibilityState={{ selected: activo }}
       onPress={onPress}
-      style={({ pressed }) => [styles.filtro, activo && styles.filtroActivo, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.filtro, activo && styles.filtroActivo, pressed && styles.presionado]}
     >
-      <Text style={[styles.filtroTexto, activo && styles.filtroTextoActivo]}>{t} ▾</Text>
+      {activo ? <Icono nombre="aprobado" tamano={tamanoIcono.s} color={color} /> : icono ? <Icono nombre={icono} tamano={tamanoIcono.s} color={color} /> : null}
+      <Text style={[styles.filtroTexto, activo && styles.filtroTextoActivo]}>{t}</Text>
+      <Icono nombre="desplegar" tamano={tamanoIcono.s} color={color} />
     </Pressable>
   );
 }
 
-function Accion({ icono, texto: t, onPress }) {
+/**
+ * Destino de la barra inferior: icono y palabra corta visible; el nombre accesible es el completo («Mis pedidos»).
+ * El carrito muestra cuántos productos lleva en una tablilla maíz, el mismo código que el precio.
+ */
+function Accion({ icono, texto: t, visible, contador, onPress, estrecho }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t} onPress={onPress} style={({ pressed }) => [styles.accion, pressed && { opacity: 0.7 }]}>
-      <Text style={styles.accionIcono} importantForAccessibility="no">{icono}</Text>
-      <Text style={styles.accionTexto}>{t}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={t} onPress={onPress} style={({ pressed }) => [styles.accion, estrecho && styles.accionEstrecha, pressed && styles.presionado]}>
+      <View>
+        <Icono nombre={icono} tamano={tamanoIcono.l} color={colores.texto} />
+        {contador ? (
+          <View style={styles.contador}><Text style={styles.contadorTexto}>{contador}</Text></View>
+        ) : null}
+      </View>
+      <Text style={styles.accionTexto}>{visible || t}</Text>
     </Pressable>
   );
 }
@@ -281,7 +310,7 @@ function HojaPrecio({ visible, filtros, onAplicar, onCerrar }) {
         {error ? <Aviso mensaje={error} /> : null}
         <CampoTexto etiqueta="Desde ($)" value={min} onChangeText={(t) => setMin(t.replace(/[^\d.]/g, ''))} keyboardType="number-pad" placeholder="Ej.: 1000" />
         <CampoTexto etiqueta="Hasta ($)" value={max} onChangeText={(t) => setMax(t.replace(/[^\d.]/g, ''))} keyboardType="number-pad" placeholder="Ej.: 50000" />
-        <BotonGrande titulo="Aplicar" onPress={aplicar} />
+        <BotonGrande titulo="Aplicar" icono="aprobado" onPress={aplicar} />
         <BotonGrande titulo="Quitar filtro de precio" variante="secundario" onPress={() => onAplicar(null, null)} />
         <BotonGrande titulo="Cerrar" variante="secundario" onPress={onCerrar} />
       </SafeAreaView>
@@ -290,33 +319,49 @@ function HojaPrecio({ visible, filtros, onAplicar, onCerrar }) {
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  buscador: { flexDirection: 'row', alignItems: 'center', margin: espacio.s, marginBottom: 0, borderWidth: 2, borderColor: colores.borde, borderRadius: 12 },
-  buscadorEntrada: { flex: 1, minHeight: toque.minimo, fontSize: texto.base, paddingHorizontal: espacio.m, color: colores.texto },
+  pantalla: { flex: 1, backgroundColor: colores.superficie },
+  cabecera: { backgroundColor: colores.fondo, paddingHorizontal: espacio.m, paddingTop: espacio.s },
+  buscador: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colores.superficie, borderRadius: radio.pastilla,
+    borderWidth: grosor.control, borderColor: colores.superficie, paddingHorizontal: espacio.xs,
+  },
+  buscadorError: { borderColor: colores.error },
+  // Sin interlínea: en Android desplaza el texto dentro del campo.
+  buscadorEntrada: { ...tipo.cuerpo, lineHeight: undefined, flex: 1, minWidth: 0, minHeight: toque.boton },
   buscadorBoton: { minWidth: toque.minimo, minHeight: toque.minimo, alignItems: 'center', justifyContent: 'center' },
-  buscadorIcono: { fontSize: texto.titulo },
-  errorBusqueda: { color: colores.error, fontSize: texto.pequeno, marginHorizontal: espacio.m },
+  errorBusqueda: { ...tipo.pequenoFuerte, color: colores.error, marginTop: espacio.xs, marginHorizontal: espacio.m },
   sugerencias: { alignSelf: 'stretch', marginTop: espacio.s },
+  sugerenciasTitulo: { ...tipo.cuerpo, color: colores.textoSecundario, textAlign: 'center', marginBottom: espacio.xs },
   // flexShrink 0: con una lista larga, la vista web aplastaba la barra de filtros (hallado por la suite E2E).
-  barraFiltros: { flexGrow: 0, flexShrink: 0, borderBottomWidth: 1, borderBottomColor: colores.superficie },
-  filtros: { padding: espacio.s, gap: espacio.s },
+  barraFiltros: { flexGrow: 0, flexShrink: 0, backgroundColor: colores.fondo, borderBottomWidth: grosor.fino, borderBottomColor: colores.divisor },
+  filtros: { paddingHorizontal: espacio.m, paddingVertical: espacio.s + espacio.xs, gap: espacio.s },
   filtro: {
-    minHeight: toque.minimo, justifyContent: 'center', paddingHorizontal: espacio.m, borderRadius: 24,
-    borderWidth: 2, borderColor: colores.borde, backgroundColor: colores.fondo,
+    flexDirection: 'row', alignItems: 'center', gap: espacio.xs, minHeight: toque.minimo, paddingHorizontal: espacio.m,
+    borderRadius: radio.pastilla, borderWidth: grosor.control, borderColor: colores.borde, backgroundColor: colores.fondo,
   },
   filtroActivo: { borderColor: colores.primario, backgroundColor: colores.primarioClaro },
-  filtroTexto: { fontSize: texto.base, color: colores.texto },
-  filtroTextoActivo: { fontWeight: '700', color: colores.enLineaTexto },
-  lista: { padding: espacio.s, flexGrow: 1 },
-  conteo: { fontSize: texto.pequeno, color: colores.textoSecundario, marginHorizontal: espacio.xs, marginBottom: espacio.xs },
-  vacio: { alignItems: 'center', padding: espacio.xl },
-  vacioIcono: { fontSize: 48 },
-  vacioTexto: { fontSize: texto.base, color: colores.textoSecundario, marginVertical: espacio.s, textAlign: 'center' },
+  presionado: { opacity: movimiento.opacidadPresionado },
+  filtroTexto: { ...tipo.cuerpo },
+  filtroTextoActivo: { ...tipo.cuerpoFuerte, color: colores.primarioOscuro },
+  lista: { padding: espacio.s, paddingTop: espacio.m, flexGrow: 1 },
+  dato: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs, marginHorizontal: espacio.xs, marginBottom: espacio.xs },
+  conteo: { ...tipo.pequeno },
+  resumen: { ...tipo.titulo, marginHorizontal: espacio.xs, marginBottom: espacio.s },
   pie: { padding: espacio.m },
-  barraInferior: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colores.borde, backgroundColor: colores.fondo },
-  accion: { flex: 1, minHeight: toque.boton + 8, alignItems: 'center', justifyContent: 'center' },
-  accionIcono: { fontSize: texto.titulo },
-  accionTexto: { fontSize: texto.pequeno, fontWeight: '700', color: colores.texto },
+  barraInferior: {
+    flexDirection: 'row', backgroundColor: colores.fondo, borderTopWidth: grosor.fino, borderTopColor: colores.divisor,
+    paddingVertical: espacio.xs, ...elevacion.barra,
+  },
+  // Con poco ancho, dos filas de dos destinos: cada palabra cabe entera.
+  barraInferiorEstrecha: { flexWrap: 'wrap' },
+  accion: { flex: 1, minHeight: toque.boton, alignItems: 'center', justifyContent: 'center', gap: espacio.xxs },
+  accionEstrecha: { flexBasis: '50%', flexGrow: 0 },
+  accionTexto: { ...tipo.pequenoFuerte, textAlign: 'center' },
+  contador: {
+    position: 'absolute', top: -espacio.xs, right: -espacio.s - espacio.xs, minWidth: tamanoIcono.m,
+    backgroundColor: colores.maiz, borderRadius: radio.tablilla, paddingHorizontal: espacio.xs, alignItems: 'center',
+  },
+  contadorTexto: { ...tipo.pequenoFuerte, color: colores.texto },
   modal: { flex: 1, backgroundColor: colores.fondo, padding: espacio.m },
-  modalTitulo: { fontSize: texto.titulo, fontWeight: '700', color: colores.texto, marginBottom: espacio.m },
+  modalTitulo: { ...tipo.grande, marginBottom: espacio.m },
 });

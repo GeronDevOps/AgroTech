@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MUNICIPIOS, sinTildes } from '../datos/municipios';
 import { estilosCampo } from './CampoTexto';
 import { BotonGrande } from './BotonGrande';
-import { colores, espacio, texto, toque } from '../tema/tema';
+import { Icono } from './Icono';
+import { colores, espacio, grosor, movimiento, tamanoIcono, tipo, toque } from '../tema/tema';
 
 /**
  * Selector de municipio (wireframes UCD: "selectores en lugar de texto libre").
@@ -34,15 +35,17 @@ export function SelectorMunicipio({ valor, onCambiar, error }) {
         onPress={() => setAbierto(true)}
         style={[estilosCampo.caja, error && estilosCampo.cajaError, styles.campo]}
       >
+        <Icono nombre="lugar" tamano={tamanoIcono.m} color={colores.textoSecundario} />
         <Text style={[styles.valor, !valor && styles.vacio]}>{valor || 'Elegir municipio'}</Text>
-        <Text style={styles.flecha} importantForAccessibility="no">▾</Text>
+        <Icono nombre="desplegar" tamano={tamanoIcono.m} color={colores.primario} />
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <Modal visible={abierto} animationType="slide" onRequestClose={() => setAbierto(false)}>
         <SafeAreaView style={styles.modal}>
           <Text style={styles.tituloModal} accessibilityRole="header">¿En qué municipio está?</Text>
-          <View style={estilosCampo.caja}>
+          <View style={[estilosCampo.caja, styles.buscadorCaja]}>
+            <Icono nombre="buscar" tamano={tamanoIcono.m} color={colores.textoSecundario} />
             <TextInput
               accessibilityLabel="Buscar municipio"
               placeholder="Buscar…"
@@ -63,9 +66,10 @@ export function SelectorMunicipio({ valor, onCambiar, error }) {
                 accessibilityLabel={item}
                 accessibilityState={{ selected: item === valor }}
                 onPress={() => elegir(item)}
-                style={({ pressed }) => [styles.opcion, item === valor && styles.opcionElegida, pressed && { opacity: 0.7 }]}
+                style={({ pressed }) => [styles.opcion, item === valor && styles.opcionElegida, pressed && styles.presionada]}
               >
-                <Text style={styles.opcionTexto}>{item}</Text>
+                <Text style={[styles.opcionTexto, item === valor && styles.opcionTextoElegida]}>{item}</Text>
+                {item === valor ? <Icono nombre="aprobado" tamano={tamanoIcono.m} color={colores.primarioOscuro} /> : null}
               </Pressable>
             )}
             ListEmptyComponent={<Text style={styles.vacioLista}>No hay municipios con ese nombre.</Text>}
@@ -79,17 +83,22 @@ export function SelectorMunicipio({ valor, onCambiar, error }) {
 
 const styles = StyleSheet.create({
   contenedor: { marginBottom: espacio.m },
-  etiqueta: { fontSize: texto.base, fontWeight: '700', color: colores.texto, marginBottom: espacio.xs },
-  campo: { paddingHorizontal: espacio.m, justifyContent: 'space-between' },
-  valor: { fontSize: texto.base, color: colores.texto },
+  etiqueta: { ...tipo.cuerpoFuerte, marginBottom: espacio.xs },
+  campo: { paddingHorizontal: espacio.m, gap: espacio.s, flexDirection: 'row', alignItems: 'center' },
+  valor: { ...tipo.cuerpo, flex: 1 },
   vacio: { color: colores.textoSecundario },
-  flecha: { fontSize: texto.base, color: colores.primario },
-  error: { fontSize: texto.pequeno, color: colores.error, fontWeight: '600', marginTop: espacio.xs },
+  error: { ...tipo.pequenoFuerte, color: colores.errorTexto, marginTop: espacio.xs },
   modal: { flex: 1, backgroundColor: colores.fondo, padding: espacio.m },
-  tituloModal: { fontSize: texto.titulo, fontWeight: '700', color: colores.texto, marginBottom: espacio.m },
-  buscador: { flex: 1, minWidth: 0, fontSize: texto.base, paddingHorizontal: espacio.m, minHeight: toque.boton, color: colores.texto },
-  opcion: { minHeight: toque.boton, justifyContent: 'center', paddingHorizontal: espacio.m, borderBottomWidth: 1, borderBottomColor: colores.superficie },
+  tituloModal: { ...tipo.titulo, marginBottom: espacio.m },
+  buscadorCaja: { flexDirection: 'row', alignItems: 'center', paddingLeft: espacio.m, marginBottom: espacio.s },
+  buscador: { ...tipo.cuerpo, flex: 1, minWidth: 0, paddingHorizontal: espacio.s, minHeight: toque.boton },
+  opcion: {
+    minHeight: toque.boton, flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingHorizontal: espacio.m,
+    borderBottomWidth: grosor.fino, borderBottomColor: colores.divisor,
+  },
   opcionElegida: { backgroundColor: colores.primarioClaro },
-  opcionTexto: { fontSize: texto.base, color: colores.texto },
-  vacioLista: { fontSize: texto.base, color: colores.textoSecundario, padding: espacio.m },
+  presionada: { opacity: movimiento.opacidadPresionado },
+  opcionTexto: { ...tipo.cuerpo, flex: 1 },
+  opcionTextoElegida: { ...tipo.cuerpoFuerte, color: colores.primarioOscuro },
+  vacioLista: { ...tipo.cuerpo, color: colores.textoSecundario, padding: espacio.m },
 });

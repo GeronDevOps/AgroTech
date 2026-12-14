@@ -79,6 +79,22 @@ describe('CU-10 · Pausar, reactivar y retirar (RF-10 · AGRO-24)', () => {
     expect((await e.patch(andres.token, `/productos/${mora.id}/estado`, { accion: 'PAUSAR', version: 1 })).status).toBe(403);
   });
 
+  test('IDOR (AT-05-002): otro productor no puede pausar ni retirar una publicación ajena (404, sin cambios)', async () => {
+    const mora = await e.producto(rosa.token, { nombre: 'Mora', categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 3, municipio: 'Pamplona' });
+    for (const accion of ['PAUSAR', 'RETIRAR']) {
+      const r = await e.patch(luis.token, `/productos/${mora.id}/estado`, { accion, version: mora.version });
+      expect(r.status).toBe(404);
+    }
+    expect((await e.get(rosa.token, `/productos/${mora.id}`)).body.producto).toMatchObject({ estado: 'ACTIVA', version: mora.version });
+  });
+
+  test('AT-05-002: la publicación de un productor suspendido no se ve por id, igual que en el catálogo', async () => {
+    const mora = await e.producto(rosa.token, { nombre: 'Mora', categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 3, municipio: 'Pamplona' });
+    await pool.query("UPDATE usuario SET estado = 'SUSPENDIDA' WHERE id_usuario = $1", [rosa.id]);
+    expect(nombres(await catalogo(andres.token, {}))).toEqual([]);
+    expect((await e.get(andres.token, `/productos/${mora.id}`)).status).toBe(404);
+  });
+
   test('A4 sin señal: PRODUCTO.ESTADO por /sync/push', async () => {
     const mora = await e.producto(rosa.token, { nombre: 'Mora', categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 3, municipio: 'Pamplona' });
     const r = await e.post(rosa.token, '/sync/push', { operaciones: [{ idOperacion: crypto.randomUUID(), tipo: 'PRODUCTO.ESTADO', idEntidad: mora.id, datos: { accion: 'PAUSAR', version: mora.version } }] });

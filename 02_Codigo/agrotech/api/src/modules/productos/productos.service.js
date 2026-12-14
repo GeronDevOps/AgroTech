@@ -175,10 +175,14 @@ function createProductosService({ productosRepository, almacenFotos, limitesFoto
       return { producto: publico(await productosRepository.buscarPorId(id, conexion), baseFotos) };
     },
 
-    /** CU-03 paso 3. Lo pausado o retirado solo lo ve su dueño; lo agotado se muestra como "Agotado" (A3). */
+    /**
+     * CU-03 paso 3. Lo pausado o retirado solo lo ve su dueño; lo agotado se muestra como "Agotado" (A3).
+     * AT-05-002: tampoco se ve lo de una cuenta suspendida o cerrada, igual que en el catálogo y en la sincronización.
+     */
     async detalle({ usuario, id, baseFotos }) {
       const fila = esUuid(id) ? await productosRepository.buscarPorId(id) : null;
-      const visible = fila && (fila.id_productor === usuario.id || ['ACTIVA', 'AGOTADA'].includes(fila.estado));
+      const publicable = fila && ['ACTIVA', 'AGOTADA'].includes(fila.estado) && fila.productor_estado === 'ACTIVA';
+      const visible = fila && (fila.id_productor === usuario.id || publicable);
       if (!visible) throw errores.noEncontrado('La publicación no existe.');
       return { producto: publico(fila, baseFotos) };
     },

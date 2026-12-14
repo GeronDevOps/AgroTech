@@ -1,16 +1,16 @@
 /**
  * Valores del catálogo. Los códigos coinciden con la migración 002 y api/src/datos/catalogo.js.
- * Cada opción lleva ícono y texto (RNF-02: nunca solo texto ni solo ícono).
+ * Cada opción lleva ícono y texto (RNF-02: nunca solo texto ni solo ícono). `icono` es un nombre de `Icono` (vectorial).
  */
 export const CATEGORIAS = Object.freeze([
-  { codigo: 'TUBERCULOS', nombre: 'Tubérculos', icono: '🥔' },
-  { codigo: 'HORTALIZAS', nombre: 'Hortalizas', icono: '🥬' },
-  { codigo: 'FRUTAS', nombre: 'Frutas', icono: '🍓' },
-  { codigo: 'GRANOS', nombre: 'Granos', icono: '🌽' },
-  { codigo: 'CAFE_CACAO', nombre: 'Café y cacao', icono: '☕' },
-  { codigo: 'PLATANO', nombre: 'Plátano y banano', icono: '🍌' },
-  { codigo: 'LACTEOS_HUEVOS', nombre: 'Lácteos y huevos', icono: '🥚' },
-  { codigo: 'OTROS', nombre: 'Otros', icono: '🧺' },
+  { codigo: 'TUBERCULOS', nombre: 'Tubérculos', icono: 'tuberculos' },
+  { codigo: 'HORTALIZAS', nombre: 'Hortalizas', icono: 'hortalizas' },
+  { codigo: 'FRUTAS', nombre: 'Frutas', icono: 'frutas' },
+  { codigo: 'GRANOS', nombre: 'Granos', icono: 'granos' },
+  { codigo: 'CAFE_CACAO', nombre: 'Café y cacao', icono: 'cafe' },
+  { codigo: 'PLATANO', nombre: 'Plátano y banano', icono: 'platano' },
+  { codigo: 'LACTEOS_HUEVOS', nombre: 'Lácteos y huevos', icono: 'lacteos' },
+  { codigo: 'OTROS', nombre: 'Otros', icono: 'otros' },
 ]);
 
 export const UNIDADES = Object.freeze([

@@ -36,6 +36,29 @@ async function entrar(page, identificador) {
 }
 
 /**
+ * CU-01 + CU-17 paso 4: inicia sesión y espera a que la primera sincronización (GET /sync/pull) responda, antes de
+ * usar la copia local sin señal. Una espera fija de 2 s fallaba con la máquina cargada (CP-17 inestable, AT-04-003).
+ * La descarga se pagina de 500 en 500 productos, del más antiguo al más reciente (sync.service.js, R-09). La base de E2E
+ * acumula publicaciones de ejecuciones anteriores, así que lo recién creado llega en la última página: se espera la
+ * respuesta con `hayMas: false`, no la primera (causa de CP-17 con «sincronizado nunca», AT-05-002).
+ * El margen posterior cubre la escritura de la última página en la base local del teléfono.
+ */
+async function entrarYSincronizar(page, identificador) {
+  let paginas = 0;
+  const ultima = page.waitForResponse(async (r) => {
+    if (!r.url().includes('/api/v1/sync/pull') || r.status() !== 200) return false;
+    paginas += 1;
+    const cuerpo = await r.json().catch(() => ({}));
+    return !cuerpo.hayMas;
+  }, { timeout: 30_000 });
+  await entrar(page, identificador);
+  await ultima;
+  base.test.info().annotations.push({ type: 'sync-pull', description: `${paginas} página(s)` });
+  console.log(`[e2e] primera sincronización: ${paginas} página(s) de /sync/pull`); // evidencia de la causa de CP-17
+  await page.waitForTimeout(1000);
+}
+
+/**
  * Modo avión / vuelve la señal. Chromium emulado no siempre emite el evento "change" de navigator.connection
  * (del que depende NetInfo en la web), así que se emite a mano en ambos sentidos.
  */
@@ -79,4 +102,4 @@ async function evidencia(page, paso) {
   await info.attach(`${cp} · ${paso}`, { path: ruta, contentType: 'image/png' });
 }
 
-module.exports = { test, expect: base.expect, entrar, red, emular3G, RED_3G, tarjetasVisibles, evidencia };
+module.exports = { test, expect: base.expect, entrar, entrarYSincronizar, red, emular3G, RED_3G, tarjetasVisibles, evidencia };

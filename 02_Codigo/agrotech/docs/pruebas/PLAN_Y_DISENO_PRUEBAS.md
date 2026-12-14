@@ -5,9 +5,9 @@
 | Versión del documento | 1.0 · 18 de noviembre de 2026 |
 | Sistema bajo prueba | AgroTech 1.1.1 (API 1.1.1, app 1.1.1, migraciones 001–006) · commit `2d85ae6` |
 | Norma de referencia | Estructura basada en IEEE 829 / ISO/IEC/IEEE 29119-3 (plan, diseño y casos); defectos según IEEE 1044 |
-| Cronograma | EDT 5.5 (plan inicial, 09/10), 6.1 (pruebas del sistema y de aceptación, 17–19/11), 6.2 (corrección, 20–24/11), 6.4 (piloto, 26/11–01/12), 6.7–6.9 (revisión, QA y E2E, 18–20/11). Ver [GESTION_PROJECTLIBRE_COSTOS.md](../GESTION_PROJECTLIBRE_COSTOS.md) |
+| Cronograma | EDT 5.5 (plan inicial, 09/10), 6.1 (pruebas del sistema y de aceptación, 17–19/11), 6.2 (corrección, 20–24/11), 6.4 (piloto, 26/11–01/12), 6.7–6.9 (revisión, QA y E2E, 18–20/11). El cronograma completo está en la documentación de gestión del proyecto (no se publica en este repositorio) |
 | Responsables (RACI) | QA y aprobación de pruebas: Julio Durán (Frontend / QA Tester) · Diseño y ejecución técnica: Julio Carrillo (PM / Arquitecto) · Entornos y correcciones de backend: Geron Vergara (Backend / DevOps) |
-| Documentos relacionados | [INFORME_EJECUCION_PRUEBAS.md](INFORME_EJECUCION_PRUEBAS.md) · [INFORME_PRUEBAS_SISTEMA.md](INFORME_PRUEBAS_SISTEMA.md) (CP-01…CP-30) · [BANCO_PRUEBAS.md](BANCO_PRUEBAS.md) (BP-001…BP-103) · [REGISTRO_DE_ERRORES.md](REGISTRO_DE_ERRORES.md) · [RESUMEN_REVISION_CODIGO.md](../../RESUMEN_REVISION_CODIGO.md) · Entrega 4 (plan SQA, capítulo 5) |
+| Documentos relacionados | [INFORME_EJECUCION_PRUEBAS.md](INFORME_EJECUCION_PRUEBAS.md) · [INFORME_PRUEBAS_SISTEMA.md](INFORME_PRUEBAS_SISTEMA.md) (CP-01…CP-30) · [BANCO_PRUEBAS.md](BANCO_PRUEBAS.md) (BP-001…BP-103) · [REGISTRO_DE_ERRORES.md](REGISTRO_DE_ERRORES.md) · Entrega 4 (plan SQA, capítulo 5) |
 
 Este plan reúne en un solo documento lo que la Entrega 4 (plan SQA) y la Entrega 5 (pruebas del sistema v1.1.0) dejaron definido, y lo actualiza a la versión 1.1.1 con los casos nuevos de la revisión de código final (ERR-16 y ERR-17).
 

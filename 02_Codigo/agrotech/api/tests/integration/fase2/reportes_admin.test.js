@@ -54,6 +54,24 @@ describe('CU-19 · Reportar contenido o incumplimiento (RF-19 · AGRO-28)', () =
     expect(r.status).toBe(201);
   });
 
+  test('SEG-04: una publicación pausada o de una cuenta suspendida no se puede reportar (404, como si no existiera)', async () => {
+    await pool.query("UPDATE producto SET estado = 'PAUSADA' WHERE id_producto = $1", [papa.id]);
+    expect((await reportar(andres.token, { tipoContenido: 'PRODUCTO', idContenido: papa.id, motivo: 'FRAUDE' })).status).toBe(404);
+    await pool.query("UPDATE producto SET estado = 'ACTIVA' WHERE id_producto = $1", [papa.id]);
+    await pool.query("UPDATE usuario SET estado = 'SUSPENDIDA' WHERE id_usuario = $1", [rosa.id]);
+    expect((await reportar(andres.token, { tipoContenido: 'PRODUCTO', idContenido: papa.id, motivo: 'FRAUDE' })).status).toBe(404);
+  });
+
+  test('SEG-04: el administrador no usa la cola sin señal ni puede suprimir su propia cuenta', async () => {
+    const op = { idOperacion: crypto.randomUUID(), tipo: 'PERFIL.EDITAR', idEntidad: admin.id, datos: { nombres: 'Admin' } };
+    const r = await e.post(admin.token, '/sync/push', { operaciones: [op] });
+    expect(r.body.resultados[0]).toMatchObject({ resultado: 'CON_ERROR' });
+    const s = await e.post(admin.token, '/privacidad/supresion', { confirmar: true });
+    expect(s.status).toBe(403);
+    expect(r.body.resultados[0].error.codigo).toBe('SIN_PERMISO');
+    expect((await pool.query('SELECT estado FROM usuario WHERE id_usuario = $1', [admin.id])).rows[0].estado).toBe('ACTIVA');
+  });
+
   test('A3 sin señal: REPORTE.CREAR por /sync/push con el id del teléfono (idempotente)', async () => {
     const op = { idOperacion: crypto.randomUUID(), tipo: 'REPORTE.CREAR', idEntidad: crypto.randomUUID(), datos: { tipoContenido: 'PRODUCTO', idContenido: papa.id, motivo: 'PUBLICACION_ENGANOSA' } };
     const r = await e.post(andres.token, '/sync/push', { operaciones: [op] });
@@ -68,6 +86,46 @@ describe('CU-18 · Administrar y moderar (RF-18 · AGRO-29)', () => {
     expect(r.status).toBe(403);
     expect(await e.bitacora('ACCESO_DENEGADO')).toEqual([expect.objectContaining({ id_usuario: rosa.id, resultado: 'RECHAZADO' })]);
     expect((await e.get(admin.token, '/admin/resumen')).body).toMatchObject({ reportesAbiertos: 0, productoresPorVerificar: 1, productores: 1, consumidores: 2 });
+  });
+
+  test('R-29 (AT-05-002): la bitácora se pagina del más reciente al más antiguo, con id y sin repetir entradas', async () => {
+    // Antes: solo las últimas `limite` (máx. 200) acciones, sin forma de ver las anteriores.
+    await pool.query("DELETE FROM bitacora");
+    await pool.query(
+      `INSERT INTO bitacora (accion, entidad, resultado, fecha)
+       SELECT 'PRUEBA_' || n, 'SISTEMA', 'EXITO', now() - make_interval(mins => n) FROM generate_series(1, 25) AS n`,
+    );
+    const pagina = async (n) => (await e.get(admin.token, `/admin/bitacora?limite=10${n ? `&pagina=${n}` : ''}`)).body;
+    const p1 = await pagina();
+    expect(p1).toMatchObject({ pagina: 1, hayMas: true });
+    expect(p1.registros.map((r) => r.accion)).toEqual(Array.from({ length: 10 }, (_, i) => `PRUEBA_${i + 1}`));
+    expect(p1.registros[0].id).toEqual(expect.any(String));
+    const p3 = await pagina(3);
+    expect(p3).toMatchObject({ pagina: 3, hayMas: false });
+    expect(p3.registros.map((r) => r.accion)).toEqual(['PRUEBA_21', 'PRUEBA_22', 'PRUEBA_23', 'PRUEBA_24', 'PRUEBA_25']);
+    expect((await e.get(admin.token, '/admin/bitacora?pagina=0')).status).toBe(400);
+    expect((await e.get(admin.token, '/admin/bitacora?pagina=99999999999999')).status).toBe(400); // sin desbordar el OFFSET (500)
+    expect((await e.get(admin.token, '/admin/reportes?pagina=99999999999999')).status).toBe(400);
+  });
+
+  test('R-29 (AT-05-002): la cola de reportes se pagina de a 30, del más antiguo al más reciente, sin dejar ninguno fuera', async () => {
+    // Antes: LIMIT 100 sin páginas; con más de 100 abiertos, los más recientes no aparecían nunca en el panel.
+    await pool.query(
+      `INSERT INTO reporte (id_reportante, tipo_contenido, id_contenido, motivo, descripcion, fecha)
+       SELECT $1, 'PRODUCTO', gen_random_uuid(), 'FRAUDE', 'Reporte ' || n, now() - make_interval(mins => 200 - n)
+       FROM generate_series(1, 105) AS n`,
+      [andres.id],
+    );
+    const pagina = async (n) => (await e.get(admin.token, `/admin/reportes${n ? `?pagina=${n}` : ''}`)).body;
+    const p1 = await pagina();
+    expect(p1).toMatchObject({ pagina: 1, total: 105, hayMas: true });
+    expect(p1.reportes).toHaveLength(30);
+    expect(p1.reportes[0].descripcion).toBe('Reporte 1');
+    const p4 = await pagina(4);
+    expect(p4).toMatchObject({ pagina: 4, total: 105, hayMas: false });
+    expect(p4.reportes.map((r) => r.descripcion)).toEqual(Array.from({ length: 15 }, (_, i) => `Reporte ${91 + i}`));
+    expect((await e.get(admin.token, '/admin/reportes?pagina=0')).status).toBe(400);
+    expect((await e.get(admin.token, '/admin/reportes?pagina=x')).status).toBe(400);
   });
 
   test('CP-30: revisa el reporte con el historial del usuario y oculta la publicación; ambos reportantes reciben el resultado', async () => {

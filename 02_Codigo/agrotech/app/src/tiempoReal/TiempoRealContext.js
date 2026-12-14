@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { API_URL, tokenVigente } from '../api/cliente';
+import { API_URL, api, tokenVigente } from '../api/cliente';
 import { useSesion } from '../sesion/SesionContext';
 import { useConexion } from '../hooks/useConexion';
 
@@ -13,6 +13,8 @@ import { useConexion } from '../hooks/useConexion';
  */
 export const URL_WS = `${API_URL.replace(/^http/, 'ws')}/ws`;
 const ESPERA_MAX_MS = 30000;
+const CIERRE_SESION = 4002;
+const CIERRE_DEMASIADAS = 4008;
 
 const TiempoRealContext = createContext(null);
 
@@ -56,9 +58,24 @@ export function TiempoRealProvider({ children }) {
       };
       ws.onclose = (e) => {
         setConectado(false);
-        // 4002: token vencido; la sesión la cierra la API REST con su 401. No se insiste.
-        if (!activo || e.code === 4002) return;
-        temporizador = setTimeout(conectar, espera);
+        if (!activo) return;
+        if (e.code === CIERRE_SESION) {
+          // SEG-01: el servidor cerró la sesión (vencida, contraseña cambiada, cuenta suspendida o suprimida).
+          // Se confirma con la API: su 401 cierra la sesión local y borra los datos del teléfono (alRechazarSesion).
+          // Si la API la acepta (p. ej. este teléfono ya tiene la sesión nueva), se vuelve a conectar.
+          // Sin señal u otro error que no sea el 401 tampoco se abandona el canal: se reintenta con espera creciente
+          // (el servidor volverá a cerrar con 4002 si la sesión ya no vale, y el 401 llegará cuando haya señal).
+          const reintentar = () => {
+            if (!activo) return;
+            temporizador = setTimeout(conectar, espera);
+            espera = Math.min(espera * 2, ESPERA_MAX_MS);
+          };
+          api.yo().then(reintentar).catch((err) => { if (!(err && err.status === 401)) reintentar(); });
+          return;
+        }
+        // 4008: demasiadas conexiones; se espera el máximo antes de reintentar.
+        const pausa = e.code === CIERRE_DEMASIADAS ? ESPERA_MAX_MS : espera;
+        temporizador = setTimeout(conectar, pausa);
         espera = Math.min(espera * 2, ESPERA_MAX_MS);
       };
       ws.onerror = () => {};

@@ -1,59 +1,88 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colores, espacio, texto } from '../tema/tema';
+import { EtiquetaEstado } from './EtiquetaEstado';
+import { Icono } from './Icono';
+import { useEstrecho } from '../hooks/useEstrecho';
+import { colores, espacio, grosor, medida, movimiento, radio, tamanoIcono, tipo as estilosTipo } from '../tema/tema';
 
-/** Estados del pedido con ícono + texto (nunca solo color, RNF-02). */
+/**
+ * Estados del pedido con icono + texto (nunca solo color, RNF-02).
+ * `tipo` y `simbolo` son del sistema de diseño (EtiquetaEstado, Icono).
+ */
 export const ESTADOS_PEDIDO = {
-  PENDIENTE: { texto: 'Pendiente', icono: '⏳', fondo: '#FFF8E1', color: '#7A4F00' },
-  ACEPTADO: { texto: 'Aceptado', icono: '✔', fondo: colores.primarioClaro, color: colores.enLineaTexto },
-  EN_CAMINO: { texto: 'En camino', icono: '🚚', fondo: '#E3F2FD', color: '#0D47A1' },
-  ENTREGADO: { texto: 'Entregado', icono: '✅', fondo: colores.enLinea, color: colores.enLineaTexto },
-  CANCELADO: { texto: 'Cancelado', icono: '✖', fondo: '#FFEBEE', color: '#8E0000' },
+  PENDIENTE: { texto: 'Pendiente', tipo: 'pendiente', simbolo: 'pendiente' },
+  ACEPTADO: { texto: 'Aceptado', tipo: 'exito', simbolo: 'aprobado' },
+  EN_CAMINO: { texto: 'En camino', tipo: 'info', simbolo: 'entrega' },
+  ENTREGADO: { texto: 'Entregado', tipo: 'exito', simbolo: 'entregado' },
+  CANCELADO: { texto: 'Cancelado', tipo: 'error', simbolo: 'rechazado' },
 };
 
 export const ESTADOS_PAGO = {
-  NO_APLICA: { texto: 'Pago contra entrega', icono: '💵', fondo: colores.superficie, color: colores.textoSecundario },
-  PENDIENTE: { texto: 'Pago pendiente', icono: '💳', fondo: '#FFF8E1', color: '#7A4F00' },
-  APROBADO: { texto: 'Pagado en línea', icono: '💳', fondo: colores.enLinea, color: colores.enLineaTexto },
-  RECHAZADO: { texto: 'Pago rechazado', icono: '⚠', fondo: '#FFEBEE', color: '#8E0000' },
-  ANULADO: { texto: 'Pago anulado', icono: '⚠', fondo: '#FFEBEE', color: '#8E0000' },
+  NO_APLICA: { texto: 'Pago contra entrega', tipo: 'neutro', simbolo: 'efectivo' },
+  PENDIENTE: { texto: 'Pago pendiente', tipo: 'pendiente', simbolo: 'pendiente' },
+  APROBADO: { texto: 'Pagado en línea', tipo: 'exito', simbolo: 'aprobado' },
+  RECHAZADO: { texto: 'Pago rechazado', tipo: 'error', simbolo: 'rechazado' },
+  ANULADO: { texto: 'Pago anulado', tipo: 'error', simbolo: 'alerta' },
 };
 
 export function Chip({ def, testID }) {
-  return (
-    <View style={[styles.chip, { backgroundColor: def.fondo }]} testID={testID}>
-      <Text style={[styles.texto, { color: def.color }]}>{def.icono} {def.texto}</Text>
-    </View>
-  );
+  return <EtiquetaEstado tipo={def.tipo} icono={def.simbolo} texto={def.texto} testID={testID} />;
 }
 
 const PASOS = ['PENDIENTE', 'ACEPTADO', 'EN_CAMINO', 'ENTREGADO'];
 
-/** Línea de tiempo del pedido (diagrama de estados a): el paso actual resaltado. */
+/**
+ * Línea de tiempo del pedido (diagrama de estados a): pasos hechos en verde con marca de verificación, el actual resaltado.
+ * Con poco ancho (letra grande) los cuatro pasos van uno debajo del otro, con el punto a la izquierda del texto.
+ */
 export function LineaTiempo({ estado }) {
+  const estrecho = useEstrecho();
   if (estado === 'CANCELADO') return <Chip def={ESTADOS_PEDIDO.CANCELADO} />;
   const actual = PASOS.indexOf(estado);
   return (
-    <View style={styles.linea} accessibilityLabel={`Estado: ${ESTADOS_PEDIDO[estado].texto}, paso ${actual + 1} de 4`}>
-      {PASOS.map((p, i) => (
-        <View key={p} style={styles.paso}>
-          <View style={[styles.punto, i <= actual && styles.puntoHecho]}>
-            <Text style={[styles.puntoTexto, i <= actual && { color: '#FFFFFF' }]}>{i < actual ? '✓' : i + 1}</Text>
+    <View style={[styles.linea, estrecho && styles.lineaVertical]} accessible accessibilityLabel={`Estado: ${ESTADOS_PEDIDO[estado].texto}, paso ${actual + 1} de 4`}>
+      {PASOS.map((p, i) => {
+        const punto = (
+          <View style={[styles.punto, i <= actual && styles.puntoHecho, i === actual && styles.puntoActual]}>
+            <Icono
+              nombre={i < actual ? 'aprobado' : ESTADOS_PEDIDO[p].simbolo}
+              tamano={tamanoIcono.s}
+              color={i <= actual ? colores.textoSobrePrimario : colores.textoSecundario}
+            />
           </View>
-          <Text style={[styles.pasoTexto, i === actual && styles.pasoActual]}>{ESTADOS_PEDIDO[p].texto}</Text>
-        </View>
-      ))}
+        );
+        return (
+          <View key={p} style={estrecho ? styles.pasoVertical : styles.paso}>
+            {estrecho ? punto : (
+              <View style={styles.pista}>
+                <View style={[styles.tramo, i <= actual && styles.tramoHecho, i === 0 && styles.oculto]} />
+                {punto}
+                <View style={[styles.tramo, i < actual && styles.tramoHecho, i === PASOS.length - 1 && styles.oculto]} />
+              </View>
+            )}
+            <Text style={[styles.pasoTexto, estrecho && styles.pasoTextoVertical, i === actual && styles.pasoActual]}>{ESTADOS_PEDIDO[p].texto}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: espacio.s + 2, paddingVertical: 3 },
-  texto: { fontSize: texto.pequeno, fontWeight: '700' },
-  linea: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: espacio.s },
+  linea: { flexDirection: 'row', marginVertical: espacio.s },
+  lineaVertical: { flexDirection: 'column', gap: espacio.s },
   paso: { flex: 1, alignItems: 'center' },
-  punto: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: colores.borde, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.fondo },
+  pasoVertical: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
+  pista: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  tramo: { flex: 1, height: espacio.xs, backgroundColor: colores.divisor },
+  tramoHecho: { backgroundColor: colores.primario },
+  oculto: { backgroundColor: 'transparent' },
+  punto: {
+    width: medida.avatar - espacio.m, height: medida.avatar - espacio.m, borderRadius: radio.pastilla, borderWidth: grosor.control,
+    borderColor: colores.borde, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.fondo,
+  },
   puntoHecho: { backgroundColor: colores.primario, borderColor: colores.primario },
-  puntoTexto: { fontSize: texto.pequeno, fontWeight: '800', color: colores.textoSecundario },
-  pasoTexto: { fontSize: 12, color: colores.textoSecundario, marginTop: 4, textAlign: 'center' },
-  pasoActual: { fontWeight: '800', color: colores.texto },
+  puntoActual: { borderColor: colores.primarioOscuro, transform: [{ scale: movimiento.escalaActual }] },
+  pasoTexto: { ...estilosTipo.pequeno, marginTop: espacio.xs, textAlign: 'center' },
+  pasoTextoVertical: { marginTop: 0, textAlign: 'left', flexShrink: 1 },
+  pasoActual: { ...estilosTipo.pequenoFuerte },
 });

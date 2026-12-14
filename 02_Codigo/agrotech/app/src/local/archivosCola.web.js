@@ -18,3 +18,8 @@ export async function guardarFotosCola(_id, fotos) {
 }
 
 export async function borrarFotosCola() {}
+
+// Sin archivos en la web: las URI de datos viven en la base local y se borran con ella (O-2).
+export async function borrarCarpetaCola() {}
+
+export async function borrarFotosHuerfanas() { return 0; }

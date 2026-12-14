@@ -11,7 +11,10 @@ import { useSincronizacion } from '../sync/SincronizacionContext';
 import { ubicacionDelTelefono } from '../ubicacion/ubicacion';
 import { ErrorFoto, obtenerFoto } from '../fotos/prepararFoto';
 import { limpiarTelefono, mensajeDeError } from '../validacion/cuenta';
-import { colores, espacio, texto } from '../tema/tema';
+import { Icono } from './Icono';
+import { iniciales } from '../utilidades/formato';
+import { marco } from '../tema/pantalla';
+import { colores, espacio, grosor, medida, radio, tamanoIcono, tipo } from '../tema/tema';
 
 const CAMPOS = ['nombres', 'apellidos', 'telefono', 'correo', 'municipio', 'veredaDireccion'];
 
@@ -53,7 +56,7 @@ export function PantallaPerfil() {
     });
   }, [mostrar, idUsuario]);
 
-  if (!datos) return <View style={styles.centro}>{aviso ? <Aviso tipo={aviso.tipo} mensaje={aviso.mensaje} /> : <ActivityIndicator size="large" color={colores.primario} />}</View>;
+  if (!datos) return <View style={marco.centro}>{aviso ? <Aviso tipo={aviso.tipo} mensaje={aviso.mensaje} /> : <ActivityIndicator size="large" color={colores.primario} />}</View>;
 
   const poner = (campo) => (v) => setDatos((d) => ({ ...d, [campo]: v }));
   const cambios = () => {
@@ -83,7 +86,7 @@ export function PantallaPerfil() {
       setFotoUrl(r.perfil.fotoUrl || null);
       // HALL-03: la sesión guardada también conoce la foto nueva (respaldo de «Mi perfil» sin señal).
       await actualizarUsuario({ fotoUrl: r.perfil.fotoUrl || null });
-      setAviso({ tipo: 'info', mensaje: '✓ Foto de perfil actualizada.' });
+      setAviso({ tipo: 'exito', mensaje: 'Foto de perfil actualizada.' });
     } catch (err) {
       if (err instanceof ErrorFoto) setAviso({ tipo: 'error', mensaje: err.message });
       else if (err.detalles && err.detalles.campos) setErrores(err.detalles.campos);
@@ -104,12 +107,12 @@ export function PantallaPerfil() {
       const r = await api.actualizarPerfil(c);
       mostrar(r.perfil);
       await actualizarUsuario({ nombres: r.perfil.nombres, apellidos: r.perfil.apellidos, telefono: r.perfil.telefono, correo: r.perfil.correo, municipio: r.perfil.municipio, veredaDireccion: r.perfil.veredaDireccion });
-      setAviso({ tipo: 'info', mensaje: c.ubicacion ? '✓ Guardamos la ubicación de su teléfono.' : '✓ Datos guardados.' });
+      setAviso({ tipo: 'exito', mensaje: c.ubicacion ? 'Guardamos la ubicación de su teléfono.' : 'Datos guardados.' });
     } catch (err) {
       if (err.codigo === 'SIN_CONEXION') {
         await sync.perfilDespues(usuario.id, c);
         setOriginal({ ...datos });
-        setAviso({ tipo: 'sinSenal', mensaje: '✓ Guardado en el teléfono. Se enviará solo cuando haya señal.' });
+        setAviso({ tipo: 'sinSenal', mensaje: 'Guardado en el teléfono. Se enviará solo cuando haya señal.' });
       } else if (err.codigo === 'DATO_EN_USO') {
         setErrores({ [err.detalles.campo]: err.message });
       } else if (err.detalles && err.detalles.campos) {
@@ -122,56 +125,74 @@ export function PantallaPerfil() {
     }
   }
 
+  const nombre = `${datos.nombres} ${datos.apellidos}`.trim();
   return (
-    <KeyboardAvoidingView style={styles.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-        <View style={styles.rol}>
-          <Text style={styles.rolTexto}>Cuenta de {usuario.rol === 'PRODUCTOR' ? 'productor' : 'consumidor'}{usuario.verificado ? ' · ✔ verificado' : ''}</Text>
-          <Text style={styles.ayuda}>El tipo de cuenta lo cambia la asociación.</Text>
-        </View>
-        {aviso ? <Aviso tipo={aviso.tipo} mensaje={aviso.mensaje} testID="aviso-perfil" /> : null}
-        <View style={styles.fotoCaja}>
+    <KeyboardAvoidingView style={marco.pantallaSuperficie} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={marco.contenido} keyboardShouldPersistTaps="handled">
+        {/* Identidad: foto (o iniciales), nombre y tipo de cuenta; el tipo no se edita aquí. */}
+        <View style={styles.identidad}>
           {fotoUrl
             ? <Image source={{ uri: fotoUrl }} style={styles.foto} accessibilityLabel="Foto de perfil" testID="foto-perfil" />
-            : <View style={[styles.foto, styles.sinFoto]}><Text style={styles.sinFotoTexto}>👤</Text></View>}
+            : <View style={[styles.foto, styles.sinFoto]}><Text style={styles.iniciales}>{iniciales(nombre)}</Text></View>}
+          <View style={styles.identidadTexto}>
+            <Text style={styles.nombre}>{nombre}</Text>
+            <View style={styles.rolFila}>
+              <Icono nombre={usuario.verificado ? 'verificado' : 'perfil'} tamano={tamanoIcono.s} color={colores.primario} />
+              <Text style={styles.rolTexto}>Cuenta de {usuario.rol === 'PRODUCTOR' ? 'productor' : 'consumidor'}{usuario.verificado ? ', verificado' : ''}</Text>
+            </View>
+            <Text style={styles.ayuda}>El tipo de cuenta lo cambia la asociación.</Text>
+          </View>
           {errores.foto ? <Text style={styles.error}>{errores.foto}</Text> : null}
-          <BotonGrande titulo={fotoUrl ? 'Cambiar foto de perfil' : 'Poner foto de perfil'} variante="secundario" onPress={cambiarFoto} deshabilitado={enviando || !enLinea} />
+          <View style={styles.fotoBoton}>
+            <BotonGrande titulo={fotoUrl ? 'Cambiar foto de perfil' : 'Poner foto de perfil'} icono="foto" variante="secundario" compacto onPress={cambiarFoto} deshabilitado={enviando || !enLinea} />
+          </View>
         </View>
-        <CampoTexto etiqueta="Nombres" value={datos.nombres} onChangeText={poner('nombres')} error={errores.nombres} />
-        <CampoTexto etiqueta="Apellidos" value={datos.apellidos} onChangeText={poner('apellidos')} error={errores.apellidos} />
-        <CampoTexto etiqueta="Celular" value={datos.telefono} onChangeText={poner('telefono')} error={errores.telefono} keyboardType="phone-pad" />
-        <CampoTexto etiqueta="Correo" value={datos.correo} onChangeText={poner('correo')} error={errores.correo} keyboardType="email-address" autoCapitalize="none" />
-        <SelectorMunicipio valor={datos.municipio} onCambiar={poner('municipio')} error={errores.municipio} />
-        <CampoTexto etiqueta="Vereda o dirección (opcional)" value={datos.veredaDireccion} onChangeText={poner('veredaDireccion')} error={errores.veredaDireccion} />
-        <BotonGrande titulo={enviando ? 'Guardando…' : 'Guardar cambios'} onPress={() => guardar()} deshabilitado={enviando} />
+        {aviso ? <Aviso tipo={aviso.tipo} mensaje={aviso.mensaje} testID="aviso-perfil" /> : null}
+        <View style={styles.caja}>
+          <Text style={styles.subtitulo}>Datos de contacto</Text>
+          <CampoTexto etiqueta="Nombres" value={datos.nombres} onChangeText={poner('nombres')} error={errores.nombres} />
+          <CampoTexto etiqueta="Apellidos" value={datos.apellidos} onChangeText={poner('apellidos')} error={errores.apellidos} />
+          <CampoTexto etiqueta="Celular" value={datos.telefono} onChangeText={poner('telefono')} error={errores.telefono} keyboardType="phone-pad" />
+          <CampoTexto etiqueta="Correo" value={datos.correo} onChangeText={poner('correo')} error={errores.correo} keyboardType="email-address" autoCapitalize="none" />
+          <SelectorMunicipio valor={datos.municipio} onCambiar={poner('municipio')} error={errores.municipio} />
+          <CampoTexto etiqueta="Vereda o dirección (opcional)" value={datos.veredaDireccion} onChangeText={poner('veredaDireccion')} error={errores.veredaDireccion} />
+          <BotonGrande titulo={enviando ? 'Guardando…' : 'Guardar cambios'} icono="aceptar" onPress={() => guardar()} deshabilitado={enviando} />
+        </View>
 
         <View style={styles.caja}>
-          <Text style={styles.subtitulo}>📍 Ubicación para «Cerca de mí»</Text>
+          <View style={styles.rolFila}>
+            <Icono nombre="lugar" tamano={tamanoIcono.m} color={colores.primario} />
+            <Text style={styles.subtitulo}>Ubicación para «Cerca de mí»</Text>
+          </View>
           <Text style={styles.ayuda} testID="origen-ubicacion">
             {ubicacion
               ? (ubicacion.origen === 'TELEFONO' ? 'Usamos la ubicación que guardó desde su teléfono.' : `Usamos la cabecera municipal de ${datos.municipio}.`)
               : 'Sin ubicación guardada.'}
           </Text>
           {errores.ubicacion ? <Text style={styles.error}>{errores.ubicacion}</Text> : null}
-          <BotonGrande titulo="Usar la ubicación de mi teléfono" variante="secundario" onPress={usarUbicacion} deshabilitado={enviando || !enLinea} />
+          <BotonGrande titulo="Usar la ubicación de mi teléfono" icono="lugar" variante="secundario" onPress={usarUbicacion} deshabilitado={enviando || !enLinea} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
+const tarjeta = {
+  backgroundColor: colores.fondo, borderRadius: radio.tarjeta, borderWidth: grosor.fino, borderColor: colores.divisor, padding: espacio.m,
+};
+
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  centro: { flex: 1, justifyContent: 'center', padding: espacio.l, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.m, paddingBottom: espacio.xl },
-  rol: { backgroundColor: colores.superficie, borderRadius: 12, padding: espacio.m, marginBottom: espacio.m },
-  rolTexto: { fontSize: texto.base, fontWeight: '700', color: colores.texto },
-  caja: { backgroundColor: colores.superficie, borderRadius: 12, padding: espacio.m, marginTop: espacio.l },
-  subtitulo: { fontSize: texto.base, fontWeight: '800', color: colores.texto },
-  ayuda: { fontSize: texto.pequeno, color: colores.textoSecundario, marginVertical: espacio.xs },
-  error: { fontSize: texto.pequeno, color: colores.error },
-  fotoCaja: { alignItems: 'center', marginBottom: espacio.m },
-  foto: { width: 96, height: 96, borderRadius: 48, marginBottom: espacio.s },
-  sinFoto: { backgroundColor: colores.superficie, alignItems: 'center', justifyContent: 'center' },
-  sinFotoTexto: { fontSize: 40 },
+  identidad: { ...tarjeta, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espacio.m },
+  identidadTexto: { flex: 1, minWidth: medida.columnaTexto, gap: espacio.xxs },
+  nombre: { ...tipo.titulo },
+  rolFila: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs },
+  rolTexto: { ...tipo.pequenoFuerte, color: colores.primario, flexShrink: 1 },
+  fotoBoton: { width: '100%' },
+  caja: { ...tarjeta, gap: espacio.xs },
+  subtitulo: { ...tipo.titulo, flexShrink: 1, marginBottom: espacio.xs },
+  ayuda: { ...tipo.pequeno, marginVertical: espacio.xs },
+  error: { ...tipo.pequenoFuerte, color: colores.errorTexto, width: '100%' },
+  foto: { width: medida.avatarGrande, height: medida.avatarGrande, borderRadius: radio.pastilla },
+  sinFoto: { backgroundColor: colores.primario, alignItems: 'center', justifyContent: 'center' },
+  iniciales: { ...tipo.grande, color: colores.textoSobrePrimario },
 });

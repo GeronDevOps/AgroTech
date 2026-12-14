@@ -5,7 +5,9 @@ import { BotonGrande } from './BotonGrande';
 import { Aviso } from './Aviso';
 import { useSesion } from '../sesion/SesionContext';
 import { mensajeDeError } from '../validacion/cuenta';
-import { colores, espacio, texto } from '../tema/tema';
+import { TituloPantalla } from './TituloPantalla';
+import { marco } from '../tema/pantalla';
+import { espacio, tipo } from '../tema/tema';
 
 /**
  * CU-20 A3 · Nuevo aviso de privacidad: se pide la nueva autorización en el siguiente inicio de sesión.
@@ -29,17 +31,16 @@ export function AvisoPrivacidadNuevo() {
 
   return (
     <Modal visible animationType="slide" onRequestClose={() => {}}>
-      <SafeAreaView style={styles.pantalla}>
-        <ScrollView contentContainerStyle={styles.contenido}>
-          <Text style={styles.titulo} accessibilityRole="header">🔒 Actualizamos el aviso de privacidad</Text>
+      <SafeAreaView style={marco.pantalla}>
+        <ScrollView contentContainerStyle={marco.formulario}>
+          <TituloPantalla icono="privacidad" titulo="Actualizamos el aviso de privacidad" subtitulo={`Versión ${versionAviso}`} />
           <Text style={styles.texto}>
-            Publicamos la versión {versionAviso} del aviso de privacidad de AgroTech. Seguimos usando sus datos solo para
-            identificarlo en sus pedidos, iniciar sesión y mostrarle productos cerca de usted. Puede consultarlos,
-            corregirlos o pedir que se borren en «Mi cuenta → Privacidad y datos».
+            Seguimos usando sus datos solo para identificarlo en sus pedidos, iniciar sesión y mostrarle productos cerca de
+            usted. Puede consultarlos, corregirlos o pedir que se borren en «Mi cuenta», sección «Privacidad y datos».
           </Text>
           {error ? <Aviso mensaje={error} /> : null}
-          <BotonGrande titulo={enviando ? 'Guardando…' : 'Acepto el tratamiento de mis datos'} onPress={aceptar} deshabilitado={enviando} />
-          <BotonGrande titulo="No acepto · cerrar sesión" variante="secundario" onPress={cerrarSesion} />
+          <BotonGrande titulo={enviando ? 'Guardando…' : 'Acepto el tratamiento de mis datos'} icono="aceptar" onPress={aceptar} deshabilitado={enviando} />
+          <BotonGrande titulo="No acepto, cerrar sesión" icono="salir" variante="secundario" onPress={cerrarSesion} />
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -47,8 +48,5 @@ export function AvisoPrivacidadNuevo() {
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.l },
-  titulo: { fontSize: texto.titulo, fontWeight: '800', color: colores.texto, marginBottom: espacio.m },
-  texto: { fontSize: texto.base, color: colores.texto, marginBottom: espacio.l, lineHeight: 26 },
+  texto: { ...tipo.cuerpo, marginBottom: espacio.l },
 });

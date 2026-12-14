@@ -7,7 +7,7 @@ import { Aviso } from './Aviso';
 import { api } from '../api/cliente';
 import { MOTIVOS_CANCELACION } from '../datos/fase2';
 import { mensajeDeError } from '../validacion/cuenta';
-import { colores, espacio, texto } from '../tema/tema';
+import { colores, espacio, grosor, radio, tipo } from '../tema/tema';
 
 const OTRO = '__otro__';
 
@@ -43,7 +43,7 @@ export function CancelarPedido({ pedido, rol, enLinea, onCancelado }) {
   }
 
   if (!abierto) {
-    return <BotonGrande titulo="Cancelar pedido" variante="secundario" onPress={() => setAbierto(true)} deshabilitado={!enLinea} />;
+    return <BotonGrande titulo="Cancelar pedido" icono="cerrar" variante="peligro" onPress={() => setAbierto(true)} deshabilitado={!enLinea} />;
   }
   return (
     <View style={styles.caja} testID="cancelar-pedido">
@@ -59,7 +59,10 @@ export function CancelarPedido({ pedido, rol, enLinea, onCancelado }) {
 }
 
 const styles = StyleSheet.create({
-  caja: { borderWidth: 2, borderColor: colores.error, borderRadius: 14, padding: espacio.m, marginBottom: espacio.m },
-  titulo: { fontSize: texto.titulo, fontWeight: '800', color: colores.texto },
-  ayuda: { fontSize: texto.pequeno, color: colores.textoSecundario, marginVertical: espacio.xs },
+  caja: {
+    borderWidth: grosor.control, borderColor: colores.error, borderRadius: radio.tarjeta, padding: espacio.m, marginBottom: espacio.m,
+    backgroundColor: colores.fondo,
+  },
+  titulo: { ...tipo.titulo },
+  ayuda: { ...tipo.pequeno, marginVertical: espacio.xs },
 });

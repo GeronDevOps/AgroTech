@@ -3,6 +3,8 @@
 # Un PR solo puede fusionarse si los trabajos terminan en verde (ver 02_Codigo/agrotech/docs/CONTRIBUTING.md).
 # El monorepo vive en 02_Codigo/agrotech: todas las rutas parten de ahí.
 # Acciones fijadas por SHA completo (SEG-18); la versión va en el comentario de cada línea.
+# Runner fijado en ubuntu-24.04 (AT-04-002), igual que e2e.yml: el entorno no cambia sin una decisión explícita cuando
+# ubuntu-latest pase a otra versión.
 name: CI
 
 on:
@@ -22,7 +24,7 @@ permissions:
 jobs:
   api:
     name: API (Node.js + PostgreSQL/PostGIS)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
@@ -61,7 +63,7 @@ jobs:
 
   infra:
     name: Infraestructura (CloudFormation y scripts)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -72,7 +74,7 @@ jobs:
 
   app:
     name: App (React Native / Expo)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:

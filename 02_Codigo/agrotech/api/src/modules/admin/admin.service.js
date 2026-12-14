@@ -9,6 +9,17 @@ const { createPedidosRepository } = require('../pedidos/pedidos.repository');
 
 const ACTIVOS = "('PENDIENTE', 'ACEPTADO', 'EN_CAMINO')";
 const DECISIONES = ['DESESTIMAR', 'OCULTAR', 'SUSPENDER'];
+const REPORTES_POR_PAGINA = 30;
+const PAGINA_MAXIMA = 10_000; // R-29: una página enorme desbordaría el OFFSET (error 500); se responde 400
+
+/** `?pagina` de los listados del panel: entero de 1 a PAGINA_MAXIMA; 1 si no viene. */
+function paginaDe(query) {
+  const pagina = query.pagina === undefined ? 1 : Number(query.pagina);
+  if (!Number.isInteger(pagina) || pagina < 1 || pagina > PAGINA_MAXIMA) {
+    throw errores.datosInvalidos('Página inválida.', { campos: { pagina: `Entero de 1 a ${PAGINA_MAXIMA}` } });
+  }
+  return pagina;
+}
 const MOTIVO_CANCELACION_SUSPENSION = 'Cuenta suspendida por la administración';
 const texto = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
 
@@ -147,21 +158,31 @@ function createAdminService({ pool, eventos, correo, almacenFotos }) {
       };
     },
 
-    /** CU-18 paso 1: reportes (por defecto los abiertos), del más antiguo al más reciente. */
+    /**
+     * CU-18 paso 1: reportes (por defecto los abiertos), del más antiguo al más reciente.
+     * R-29 (AT-05-002): paginado de a 30 (`pagina`, `total`, `hayMas`); antes un LIMIT 100 fijo dejaba fuera los más recientes.
+     */
     async reportes({ query = {} }) {
       const estado = String(query.estado || 'abiertos').toUpperCase();
       const filtros = { ABIERTOS: ['PENDIENTE', 'EN_REVISION'], PENDIENTE: ['PENDIENTE'], EN_REVISION: ['EN_REVISION'], RESUELTO: ['RESUELTO'], DESESTIMADO: ['DESESTIMADO'], TODOS: ['PENDIENTE', 'EN_REVISION', 'RESUELTO', 'DESESTIMADO'] };
       if (!filtros[estado]) throw errores.datosInvalidos('Estado inválido.');
+      const pagina = paginaDe(query);
       const { rows } = await pool.query(
         `SELECT r.*, ur.nombres || ' ' || ur.apellidos AS reportante, ud.nombres || ' ' || ud.apellidos AS reportado,
-                (SELECT count(*)::int FROM reporte o WHERE o.tipo_contenido = r.tipo_contenido AND o.id_contenido = r.id_contenido) AS reportes_del_contenido
+                (SELECT count(*)::int FROM reporte o WHERE o.tipo_contenido = r.tipo_contenido AND o.id_contenido = r.id_contenido) AS reportes_del_contenido,
+                count(*) OVER ()::int AS total
          FROM reporte r JOIN usuario ur ON ur.id_usuario = r.id_reportante LEFT JOIN usuario ud ON ud.id_usuario = r.id_reportado
-         WHERE r.estado = ANY($1::estado_reporte[]) ORDER BY r.fecha LIMIT 100`,
-        [filtros[estado]],
+         WHERE r.estado = ANY($1::estado_reporte[]) ORDER BY r.fecha, r.id_reporte LIMIT $2 OFFSET $3`,
+        [filtros[estado], REPORTES_POR_PAGINA, (pagina - 1) * REPORTES_POR_PAGINA],
       );
+      const total = rows.length ? rows[0].total
+        : (await pool.query('SELECT count(*)::int AS n FROM reporte WHERE estado = ANY($1::estado_reporte[])', [filtros[estado]])).rows[0].n;
       return {
         reportes: rows.map((r) => ({ ...reportePublico(r), reportante: r.reportante, reportado: r.reportado, reportesDelContenido: r.reportes_del_contenido })),
         motivos: MOTIVOS,
+        pagina,
+        total,
+        hayMas: pagina * REPORTES_POR_PAGINA < total,
       };
     },
 
@@ -333,15 +354,22 @@ function createAdminService({ pool, eventos, correo, almacenFotos }) {
       };
     },
 
-    /** Últimas entradas de la bitácora de auditoría. */
+    /** Bitácora de auditoría, de la más reciente a la más antigua, por páginas de `limite` (R-29, AT-05-002). */
     async bitacora({ query = {} }) {
-      const limite = Math.min(200, Math.max(1, Number.parseInt(query.limite, 10) || 100));
+      const limite = Math.min(200, Math.max(1, Number.parseInt(query.limite, 10) || 50));
+      const pagina = paginaDe(query);
       const { rows } = await pool.query(
-        `SELECT b.fecha, b.accion, b.entidad, b.id_entidad, b.resultado, u.nombres || ' ' || u.apellidos AS usuario, u.rol
-         FROM bitacora b LEFT JOIN usuario u ON u.id_usuario = b.id_usuario ORDER BY b.fecha DESC LIMIT $1`,
-        [limite],
+        `SELECT b.id_bitacora, b.fecha, b.accion, b.entidad, b.id_entidad, b.resultado, u.nombres || ' ' || u.apellidos AS usuario, u.rol
+         FROM bitacora b LEFT JOIN usuario u ON u.id_usuario = b.id_usuario
+         ORDER BY b.fecha DESC, b.id_bitacora DESC LIMIT $1 OFFSET $2`,
+        [limite + 1, (pagina - 1) * limite],
       );
-      return { registros: rows.map((b) => ({ fecha: b.fecha, accion: b.accion, entidad: b.entidad, idEntidad: b.id_entidad, resultado: b.resultado, usuario: b.usuario, rol: b.rol })) };
+      const hayMas = rows.length > limite;
+      return {
+        registros: rows.slice(0, limite).map((b) => ({ id: b.id_bitacora, fecha: b.fecha, accion: b.accion, entidad: b.entidad, idEntidad: b.id_entidad, resultado: b.resultado, usuario: b.usuario, rol: b.rol })),
+        pagina,
+        hayMas,
+      };
     },
   };
 }

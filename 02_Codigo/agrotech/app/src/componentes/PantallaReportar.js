@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { BotonGrande } from './BotonGrande';
@@ -11,7 +11,10 @@ import { useConexion } from '../hooks/useConexion';
 import { useSincronizacion } from '../sync/SincronizacionContext';
 import { MOTIVOS_REPORTE } from '../datos/fase2';
 import { mensajeDeError } from '../validacion/cuenta';
-import { colores, espacio, texto } from '../tema/tema';
+import { Icono } from './Icono';
+import { TituloPantalla } from './TituloPantalla';
+import { marco } from '../tema/pantalla';
+import { colores, espacio, tamanoIcono, tipo } from '../tema/tema';
 
 const QUE = { PRODUCTO: 'la publicación', CALIFICACION: 'el comentario', PEDIDO: 'el pedido' };
 
@@ -47,12 +50,12 @@ export function PantallaReportar() {
       if (!enLinea) throw Object.assign(new Error('sin señal'), { codigo: 'SIN_CONEXION' });
       await api.reportar(reporte);
       setHecho(true);
-      setAviso({ tipo: 'info', mensaje: '✓ Recibimos su reporte. La asociación lo revisará y le avisaremos el resultado.' });
+      setAviso({ tipo: 'exito', mensaje: 'Recibimos su reporte. La asociación lo revisará y le avisaremos el resultado.' });
     } catch (err) {
       if (err.codigo === 'SIN_CONEXION') {
         await sync.reporteDespues(Crypto.randomUUID(), reporte);
         setHecho(true);
-        setAviso({ tipo: 'sinSenal', mensaje: '✓ Reporte guardado en el teléfono. Se enviará solo cuando vuelva la señal.' });
+        setAviso({ tipo: 'sinSenal', mensaje: 'Reporte guardado en el teléfono. Se enviará solo cuando vuelva la señal.' });
       } else if (err.codigo === 'REPORTE_EN_TRAMITE') {
         setHecho(true);
         setAviso({ tipo: 'info', mensaje: err.message });
@@ -67,16 +70,15 @@ export function PantallaReportar() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-        <Text style={styles.titulo} accessibilityRole="header">Reportar {QUE[tipo] || 'contenido'}</Text>
-        {titulo ? <Text style={styles.sub}>{titulo}</Text> : null}
+    <KeyboardAvoidingView style={marco.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={marco.formulario} keyboardShouldPersistTaps="handled">
+        <TituloPantalla icono="reportar" titulo={`Reportar ${QUE[tipo] || 'contenido'}`} subtitulo={titulo || null} />
         {aviso ? <Aviso tipo={aviso.tipo} mensaje={aviso.mensaje} testID="aviso-reporte" /> : null}
         {hecho ? (
-          <BotonGrande titulo="Volver" onPress={() => router.back()} />
+          <BotonGrande titulo="Volver" icono="atras" onPress={() => router.back()} />
         ) : (
           <>
-            <Opciones etiqueta="¿Qué pasó?" opciones={opciones} valor={motivo} onCambiar={setMotivo} error={errores.motivo} />
+            <Opciones etiqueta="¿Qué pasó?" opciones={opciones} valor={motivo} onCambiar={setMotivo} error={errores.motivo} apilado />
             <CampoTexto
               etiqueta={motivo === 'OTRO' ? 'Cuéntenos qué pasó' : 'Detalles (opcional)'}
               value={descripcion}
@@ -85,8 +87,11 @@ export function PantallaReportar() {
               multiline
               maxLength={500}
             />
-            <Text style={styles.ayuda}>Su reporte es confidencial: la otra persona no sabe quién lo hizo.</Text>
-            <BotonGrande titulo={enviando ? 'Enviando…' : 'Enviar reporte'} onPress={enviar} deshabilitado={enviando} />
+            <View style={styles.ayuda}>
+              <Icono nombre="candado" tamano={tamanoIcono.s} color={colores.textoSecundario} />
+              <Text style={styles.ayudaTexto}>Su reporte es confidencial: la otra persona no sabe quién lo hizo.</Text>
+            </View>
+            <BotonGrande titulo={enviando ? 'Enviando…' : 'Enviar reporte'} icono="enviar" onPress={enviar} deshabilitado={enviando} />
             <BotonGrande titulo="Cancelar" variante="secundario" onPress={() => router.back()} />
           </>
         )}
@@ -96,9 +101,6 @@ export function PantallaReportar() {
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.m },
-  titulo: { fontSize: texto.titulo, fontWeight: '800', color: colores.texto },
-  sub: { fontSize: texto.base, color: colores.textoSecundario, marginBottom: espacio.m },
-  ayuda: { fontSize: texto.pequeno, color: colores.textoSecundario, marginBottom: espacio.m },
+  ayuda: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs, marginBottom: espacio.m },
+  ayudaTexto: { ...tipo.pequeno, flex: 1 },
 });

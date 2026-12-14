@@ -21,6 +21,9 @@ const errores = {
   noEncontrado: (mensaje = 'El recurso no existe.') => new HttpError(404, 'NO_ENCONTRADO', mensaje),
   conflicto: (codigo, mensaje, detalles) => new HttpError(409, codigo, mensaje, detalles),
   noDisponible: (mensaje = 'Servicio no disponible.') => new HttpError(503, 'NO_DISPONIBLE', mensaje),
+  // SEG-03: límite de peticiones superado.
+  demasiadasPeticiones: (segundos) => new HttpError(429, 'DEMASIADAS_PETICIONES',
+    'Demasiadas solicitudes seguidas. Espere un momento e intente de nuevo.', { reintentarEnSegundos: segundos }),
 
   // Autenticación (CU-01, CU-21)
   sesionExpirada: (mensaje = 'La sesión expiró. Inicie sesión de nuevo.') => new HttpError(401, 'SESION_EXPIRADA', mensaje),

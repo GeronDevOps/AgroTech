@@ -103,7 +103,10 @@ function createSyncService({ pool, syncRepository: repo, productosService, mensa
         try {
           const manejador = manejadores[op.tipo];
           if (!manejador) throw errores.datosInvalidos(`Operación no soportada: ${op.tipo || '(vacía)'}.`);
-          if (manejador.rol && manejador.rol !== usuario.rol) throw errores.sinPermiso('Su rol no puede hacer esta operación.');
+          // SEG-04: la cola sin señal es de la app de productores y consumidores; el administrador usa el panel.
+          if (usuario.rol === 'ADMINISTRADOR' || (manejador.rol && manejador.rol !== usuario.rol)) {
+            throw errores.sinPermiso('Su rol no puede hacer esta operación.');
+          }
           const { alConfirmar, ...respuesta } = await manejador.ejecutar({ db, usuario, op, baseFotos });
           await repo.registrarOperacion(db, { ...registro, resultado: 'PUBLICADO', respuesta });
           return { idOperacion: op.idOperacion, resultado: 'PUBLICADO', ...respuesta, alConfirmar };
@@ -157,6 +160,13 @@ function createSyncService({ pool, syncRepository: repo, productosService, mensa
         siguiente: hayMas ? { desde: ultimo.cursor_ts, despuesDe: ultimo.id_producto } : null,
       };
       if (primeraPagina) {
+        if (desde) {
+          // R-09: productos de cuentas que cambiaron (reactivadas) sin cambios propios; se agregan sin duplicar.
+          const yaEnPagina = new Set(pagina.map((f) => f.id_producto));
+          const repuestos = (await repo.productosRepuestos({ idUsuario: usuario.id, desde: desdeEfectivo }))
+            .filter((f) => !yaEnPagina.has(f.id_producto));
+          respuesta.productos.push(...repuestos.map((f) => productoPublico(f, almacenFotos, baseFotos)));
+        }
         respuesta.retirados = desde ? await repo.productosRetirados({ idUsuario: usuario.id, desde: desdeEfectivo }) : [];
         respuesta.pedidos = (await repo.pedidosCambiados({ idUsuario: usuario.id, desde: desdeEfectivo })).map(pedidoPublico);
       }

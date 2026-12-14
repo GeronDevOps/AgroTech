@@ -31,6 +31,8 @@ Autenticación: cabecera `Authorization: Bearer <token>` en las rutas marcadas c
 | `GET /productores/{id}/calificaciones` | JWT | CU-06 paso 4 | 6 | Implementada |
 | `GET /ventas` | JWT · productor | CU-07 · RF-07 | 6 | Implementada |
 | `POST /dispositivos`, `DELETE /dispositivos/{token}` | JWT | CU-16 · RF-16a | 6 | Implementada |
+| `POST /dispositivos/baja` | Pública (token del teléfono) | CU-16 · O-1 | 6 | Implementada (AT-05-002) |
+| `POST /pagos/pedidos/{id}/verificar` | JWT · consumidor del pedido | CU-22 | 4 | Implementada (AT-05-001) |
 | `WS /ws` | JWT (primer mensaje) | CU-04, 05, 13 (tiempo real) | 6 | Implementada |
 | `GET /sync/pull` | JWT | CU-17 · RF-17 | 5 | Implementada |
 
@@ -249,7 +251,26 @@ Evento `transaction.updated` de Wompi. Se verifica `checksum = SHA256(valores de
 
 ## GET /pagos/retorno
 
-`302` hacia `WOMPI_RETORNO_APP` (`agrotech://pago?id=<transacción>`): devuelve al usuario a la app tras el checkout.
+Pública (es la `redirect-url` del checkout de Wompi). `302` hacia `WOMPI_RETORNO_APP` (por defecto `agrotech://consumidor/pago`) con `?id=<transacción>` si Wompi lo envía: devuelve al usuario a la app. **Informativo:** la redirección no aprueba nada; la app consulta después `POST /pagos/pedidos/{id}/verificar`.
+
+### Enlace de la app `agrotech://consumidor/pago`
+
+La app abre la pantalla de resultado del pago del consumidor con el pedido guardado al iniciar el checkout (meta local `pago_en_curso`, que se borra al cerrar sesión) y llama a `verificar` con el `id` recibido. Un `id` que no pertenece a ese pedido no cambia nada (`409 TRANSACCION_AJENA`).
+
+## POST /pagos/pedidos/{id}/verificar · consulta activa (AT-05-001)
+
+JWT · consumidor dueño del pedido. Cuerpo opcional `{ idTransaccion }` (el `id` del retorno; solo sirve para buscar la transacción en Wompi: su referencia, monto y moneda se comprueban en el servidor).
+
+| HTTP | Respuesta / código | Caso |
+|---|---|---|
+| 200 | `{ pago, estadoPago, metodoPago, consultado: true, resultado }` | Se consultó Wompi y se aplicó el estado con las mismas reglas del webhook (idempotente) |
+| 200 | `{ …, consultado: false, motivo }` | `SIN_TRANSACCION`, `ESTADO_FINAL`, `CONSULTA_RECIENTE` (pausa por pedido) o `WOMPI_NO_DISPONIBLE` |
+| 400 | `DATOS_INVALIDOS` | `idTransaccion` con formato inválido |
+| 404 | `NO_ENCONTRADO` | El pedido no es del usuario o no tiene intentos de pago |
+| 409 | `TRANSACCION_AJENA` | La transacción no corresponde a este pedido |
+| 429 | `DEMASIADAS_PETICIONES` | Límite propio `LIMITE_PAGOS_VERIFICAR` por IP (AT-05-002), además de la pausa por pedido |
+
+La app nunca decide por sí sola que un pago fue aprobado: solo muestra lo que devuelve el servidor.
 
 ---
 
@@ -336,7 +357,9 @@ Un disparador en la BD rechaza mensajes de pedidos cerrados o de quien no es par
 
 - `POST /dispositivos { token (FCM), plataforma: 'ANDROID' }` → 201 nuevo / 200 existente; un token pertenece a una sola cuenta (se reasigna).
 - `DELETE /dispositivos/{token}` → 204 (al cerrar sesión).
+- `POST /dispositivos/baja { token }` → 204, **sin JWT** (O-1, AT-05-002): baja diferida del teléfono que cerró sesión sin señal. Responde 204 exista o no el token (no revela tokens); `400` con formato inválido; límite propio `LIMITE_DISPOSITIVOS_BAJA` por IP. El token solo lo conoce el teléfono (la API nunca lo devuelve).
 - Avisos: **pedido nuevo** (al productor) y **pedido pagado** (RF-21). Se registran en `notificacion` y se envían por FCM HTTP v1 con la cuenta de servicio de `FCM_CREDENCIALES`.
+  - **Privacidad (O-1):** el título y el cuerpo que muestra el sistema operativo son genéricos por tipo (sin nombres, productos, montos, mensajes ni motivos); el detalle queda en `GET /notificaciones`. Los `datos` incluyen `idDestinatario`: la app no muestra ni abre avisos de otra cuenta o sin sesión.
   - Falla temporal → reintento a 1, 2, 4 y 8 min; al 5.º intento `FALLIDA` (CU-04 A4). Token vencido → dispositivo `INVALIDO`. Sin teléfonos → `SIN_DISPOSITIVO` (A1: el aviso llega dentro de la app).
   - Sin `FCM_CREDENCIALES` el push está desactivado y no se registra nada.
 
@@ -422,12 +445,12 @@ Un usuario sin el rol recibe **403** y el intento queda en la bitácora (`ACCESO
 | Método y ruta | Descripción |
 |---|---|
 | `GET /admin/resumen` | Reportes abiertos, productores por verificar, suspendidas, supresiones, totales |
-| `GET /admin/reportes?estado=abiertos\|PENDIENTE\|EN_REVISION\|RESUELTO\|DESESTIMADO\|todos` | Lista del más antiguo al más reciente |
+| `GET /admin/reportes?estado=abiertos\|PENDIENTE\|EN_REVISION\|RESUELTO\|DESESTIMADO\|todos&pagina` | Lista del más antiguo al más reciente, de a 30: `{ reportes, motivos, pagina, total, hayMas }` (R-29, AT-05-002) · 400 con `pagina` inválida |
 | `GET /admin/reportes/{id}` | Contenido + historial del reportado y del reportante; pasa a `EN_REVISION` |
 | `POST /admin/reportes/{id}/resolver` | `{ decision: DESESTIMAR \| OCULTAR \| SUSPENDER, resolucion, malintencionado?, confirmar? }` · 409 `REQUIERE_CONFIRMACION` si hay pedidos en curso |
 | `GET /admin/usuarios?q&rol&estado&verificado`, `GET /admin/usuarios/{id}` | Búsqueda y detalle con historial |
-| `POST /admin/usuarios/{id}/verificar` · `/suspender` · `/reactivar` | Verificación (CU-18 paso 4), suspensión `{ motivo, confirmar? }` y reactivación |
-| `GET /admin/supresiones` · `GET /admin/bitacora?limite` | Solicitudes CU-20 y auditoría |
+| `POST /admin/usuarios/{id}/verificar` · `POST /admin/usuarios/{id}/suspender` · `POST /admin/usuarios/{id}/reactivar` | Verificación (CU-18 paso 4), suspensión `{ motivo, confirmar? }` y reactivación |
+| `GET /admin/supresiones` · `GET /admin/bitacora?limite&pagina` | Solicitudes CU-20 y auditoría. La bitácora va de la más reciente a la más antigua, `limite` de 1 a 200 (50 por defecto): `{ registros: [{ id, fecha, accion, … }], pagina, hayMas }` (R-29, AT-05-002) · 400 con `pagina` inválida |
 
 ## Operaciones nuevas de `/sync/push`
 

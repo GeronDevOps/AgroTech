@@ -8,7 +8,9 @@ import { api } from '../../api/cliente';
 import { useSesion } from '../../sesion/SesionContext';
 import { useConexion } from '../../hooks/useConexion';
 import { errorContrasena, mensajeDeError } from '../../validacion/cuenta';
-import { colores, espacio, texto } from '../../tema/tema';
+import { TituloPantalla } from '../../componentes/TituloPantalla';
+import { marco } from '../../tema/pantalla';
+import { colores, espacio, tipo } from '../../tema/tema';
 
 /**
  * CU-08 · Recuperar la contraseña (RF-08).
@@ -68,9 +70,14 @@ export default function Recuperar() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-        <Text style={styles.titulo} accessibilityRole="header">{paso === 1 ? '¿Olvidó su contraseña?' : 'Escriba el código'}</Text>
+    <KeyboardAvoidingView style={marco.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={marco.formulario} keyboardShouldPersistTaps="handled">
+        <TituloPantalla
+          icono={paso === 1 ? 'correo' : 'candado'}
+          titulo={paso === 1 ? '¿Olvidó su contraseña?' : 'Escriba el código'}
+          subtitulo={paso === 2 ? 'Revise su correo. El código vence en 15 minutos.' : null}
+          pasos={{ actual: paso, total: 2 }}
+        />
         {!enLinea ? <Aviso tipo="sinSenal" mensaje="Sin señal. Necesita conexión para recuperar la contraseña." /> : null}
         {aviso ? <Aviso tipo={aviso.tipo} mensaje={aviso.mensaje} testID="aviso-recuperar" /> : null}
         {paso === 1 ? (
@@ -95,8 +102,5 @@ export default function Recuperar() {
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.l },
-  titulo: { fontSize: texto.grande, fontWeight: '700', color: colores.texto, marginBottom: espacio.m },
-  texto: { fontSize: texto.base, color: colores.textoSecundario, marginBottom: espacio.m },
+  texto: { ...tipo.cuerpo, color: colores.textoSecundario, marginBottom: espacio.m },
 });

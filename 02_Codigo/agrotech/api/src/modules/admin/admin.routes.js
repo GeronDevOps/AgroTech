@@ -11,7 +11,7 @@ const { createAdminService } = require('./admin.service');
  * Panel de administración (CU-18 · RF-18). Todas las rutas exigen el rol ADMINISTRADOR;
  * un intento con otro rol se rechaza (403) y queda en la bitácora (A3).
  *   GET  /admin/resumen
- *   GET  /admin/reportes?estado=abiertos|PENDIENTE|EN_REVISION|RESUELTO|DESESTIMADO|todos
+ *   GET  /admin/reportes?estado=abiertos|PENDIENTE|EN_REVISION|RESUELTO|DESESTIMADO|todos&pagina   (de a 30)
  *   GET  /admin/reportes/{id}                 contenido + historial de las partes (pasa a EN_REVISION)
  *   POST /admin/reportes/{id}/resolver        { decision: DESESTIMAR|OCULTAR|SUSPENDER, resolucion, malintencionado?, confirmar? }
  *   GET  /admin/usuarios?q&rol&estado&verificado
@@ -20,7 +20,7 @@ const { createAdminService } = require('./admin.service');
  *   POST /admin/usuarios/{id}/suspender       { motivo, confirmar? }
  *   POST /admin/usuarios/{id}/reactivar
  *   GET  /admin/supresiones
- *   GET  /admin/bitacora?limite
+ *   GET  /admin/bitacora?limite&pagina   (de la más reciente a la más antigua; limite 1–200, 50 por defecto)
  */
 function adminRoutes({ pool, tokens, eventos, correo, almacenFotos }) {
   const adminService = createAdminService({ pool, eventos, correo, almacenFotos });

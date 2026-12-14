@@ -1,697 +1,219 @@
-# 🌱 AgroTech
+# AgroTech
 
-### Plataforma móvil para la comercialización directa de productos agrícolas en Norte de Santander
+Aplicación móvil de comercio agrícola directo: los productores de Norte de Santander (Colombia) publican sus cosechas y los
+consumidores las compran sin intermediarios, con pago en línea o contra entrega, chat por pedido y funcionamiento sin conexión.
 
-AgroTech es una aplicación móvil orientada a conectar **productores agrícolas rurales** con **consumidores urbanos**, facilitando la comercialización directa de productos agrícolas y reduciendo la dependencia de intermediarios.
+> **Estado:** en desarrollo. La aplicación funciona y está probada en entornos locales y de integración continua.
+> **No está desplegada** en ningún servidor público ni publicada en tiendas, y los pagos solo usan el entorno de pruebas
+> (Sandbox) de Wompi.
 
-El proyecto contempla un **Producto Mínimo Viable (MVP)** con catálogo de productos, gestión de inventario, pedidos, comunicación entre usuarios, calificaciones y herramientas básicas de seguimiento de ventas.
+## Contenido
+- [Problema](#problema)
+- [Objetivos](#objetivos)
+- [Características](#características)
+- [Roles](#roles)
+- [Tecnologías](#tecnologías)
+- [Arquitectura](#arquitectura)
+- [Estructura del repositorio](#estructura-del-repositorio)
+- [Requisitos](#requisitos)
+- [Instalación y ejecución local](#instalación-y-ejecución-local)
+- [Variables de entorno](#variables-de-entorno)
+- [Base de datos](#base-de-datos)
+- [Pruebas](#pruebas)
+- [Pagos](#pagos)
+- [Seguridad](#seguridad)
+- [Estado del proyecto](#estado-del-proyecto)
+- [Hoja de ruta](#hoja-de-ruta)
+- [Capturas](#capturas)
+- [Créditos y atribuciones](#créditos-y-atribuciones)
 
-> **Estado:** ✅ Versión 1.1.1 — MVP y Fase 2 del SRS implementados y probados; pendiente el piloto con usuarios
-> **Contexto:** Proyecto académico de Ingeniería de Software II
-> **Universidad de Pamplona — 2026**
+## Problema
+Los pequeños productores rurales venden casi siempre a través de intermediarios que fijan el precio y se quedan con buena
+parte del margen. A su vez, los consumidores de la región no tienen un canal sencillo para comprar directamente al productor,
+saber de dónde viene el producto ni coordinar la entrega. La conectividad en el campo es irregular, así que una solución
+útil tiene que seguir funcionando sin señal.
 
----
+## Objetivos
+- Conectar directamente a productores y consumidores de la región.
+- Permitir publicar, buscar y comprar productos por cercanía.
+- Ofrecer pago en línea seguro (Wompi) y pago contra entrega.
+- Mantener la operación básica sin conexión y sincronizar al recuperar la señal.
+- Dar a una asociación de productores herramientas de moderación y administración.
+- Ser accesible: texto legible, contraste suficiente y uso con el texto ampliado al 200 %.
 
-## 🗂️ Organización del repositorio
+## Características
+- **Catálogo:** búsqueda, filtros y ordenación por cercanía (PostGIS), ficha de producto con fotos y opiniones.
+- **Publicaciones del productor:** alta, edición, fotos (comprimidas en el teléfono) y control de existencias.
+- **Pedidos:** carrito, confirmación, estados del pedido y avisos al productor y al consumidor.
+- **Pagos:** checkout de Wompi, eventos firmados, consulta activa del estado y conciliación; contra entrega como alternativa.
+- **Comunicación:** chat por pedido y avisos en tiempo real por WebSocket, con notificaciones push (FCM) cuando se configuran.
+- **Sin conexión:** copia local cifrada (SQLite con SQLCipher) y sincronización por lotes al recuperar la señal.
+- **Calificaciones y reportes:** opiniones sobre el productor y reportes de contenido para moderación.
+- **Ventas:** panel con el resumen de ventas del productor.
+- **Cuenta y privacidad:** perfil, privacidad del teléfono, exportación y supresión de datos.
+- **Administración:** panel para revisar reportes, gestionar usuarios, atender supresiones y consultar la bitácora.
 
-| Sección | Contenido |
+## Roles
+| Rol | Qué puede hacer |
 |---|---|
-| [`01_Documentacion/`](01_Documentacion) | Entregas 1 a 5, diagramas, gestión (cronograma y Gantt), decisiones técnicas (ADR), base de datos, manuales técnicos, piloto UCD, evidencias por fase e historial de versiones |
-| [`02_Codigo/agrotech/`](02_Codigo/agrotech) | Monorepo del sistema: `api` (Node.js + Express), `app` (React Native / Expo SDK 58), `db` (migraciones PostgreSQL + PostGIS), `e2e` (Playwright), `infra` (AWS) y `docs`, con el historial de commits del desarrollo (AGRO-*) |
-| [`02_Codigo/Versiones_anteriores/`](02_Codigo/Versiones_anteriores) | Repositorio al cierre de cada fase (1 a 7) |
-| [`03_Pruebas_del_Sistema/`](03_Pruebas_del_Sistema) | Casos CP-01 a CP-30, banco de pruebas BP-001 a BP-103, informe del MVP y registro de errores, con capturas, consolas e informes HTML |
-| [`.github/`](.github) | Integración continua (lint, pruebas, migraciones), pruebas de sistema y despliegue |
+| Consumidor | Explorar el catálogo, comprar, pagar, chatear con el productor, calificar y reportar |
+| Productor | Publicar y editar productos, atender pedidos, chatear con el consumidor y consultar sus ventas |
+| Administrador | Moderar reportes, gestionar usuarios y supresiones, y consultar la bitácora |
 
-Cada sección tiene su propio `README.md` con el detalle de sus carpetas.
+## Tecnologías
+| Capa | Tecnología |
+|---|---|
+| App móvil | Expo SDK 58, React Native 0.88, React 19, Expo Router, expo-sqlite (SQLCipher), expo-secure-store, expo-notifications |
+| API | Node.js 22, Express 5, `pg`, `ws`, JSON Web Tokens, bcryptjs, multer, nodemailer |
+| Datos | PostgreSQL 17 con PostGIS 3.5; fotos en disco local o en almacenamiento compatible con S3 |
+| Pagos | Wompi (Sandbox) |
+| Pruebas | Jest, Supertest, Testing Library y Playwright |
+| Calidad | ESLint, GitHub Actions y Dependabot |
 
-### Resultados de pruebas (v1.1.1)
+## Arquitectura
+Arquitectura en tres niveles:
 
-| Nivel | Pruebas | Resultado |
-|---|---|---|
-| API: unitarias e integración (Jest) | 244 | 244 pasan · cobertura 95,7 % de líneas |
-| App: componentes y navegación (Jest + Testing Library) | 97 | 97 pasan |
-| Sistema CP-01 … CP-30 (Playwright) | 30 casos | 28 PASA · 2 manuales (piloto) |
-| Banco de pruebas BP-001 … BP-103 (Playwright) | 103 casos | 100 PASA · 3 manuales (piloto) · estable 300/300 |
+```
+App móvil (Expo / React Native)
+   │  HTTPS (REST)  +  WebSocket (/ws)
+   ▼
+API Node.js (Express 5)
+   rutas → servicios → repositorios
+   │                     │
+   ▼                     ▼
+PostgreSQL 17 + PostGIS   Almacenamiento de fotos (disco o S3)
+   ▲
+   └── Wompi (checkout y eventos firmados)
+```
 
-### Ejecutar en local
+La app guarda una copia local cifrada y sincroniza con la API (`/sync/push` y `/sync/pull`). Contrato completo de la API:
+[`docs/API.md`](02_Codigo/agrotech/docs/API.md). Decisiones técnicas: [`docs/decisiones/`](02_Codigo/agrotech/docs/decisiones/).
+
+## Estructura del repositorio
+```
+.github/                 Integración continua, pruebas de sistema, Dependabot y plantillas
+02_Codigo/agrotech/
+├── api/                 API REST y servidor WebSocket (Node.js)
+├── app/                 App móvil (Expo / React Native)
+├── db/migrations/       Migraciones SQL de PostgreSQL + PostGIS (001 a 007)
+├── e2e/                 Pruebas de sistema y banco de pruebas (Playwright)
+├── revision/            Entorno de revisión local con un solo comando
+├── infra/               Plantilla de infraestructura y scripts de servidor (referencia)
+└── docs/                API, diseño, pagos, pruebas, despliegue y decisiones
+```
+
+## Requisitos
+- Node.js 22 o superior y npm.
+- PostgreSQL 17 con la extensión PostGIS, local o en contenedor (por ejemplo, la imagen `postgis/postgis:17-3.5`).
+- Para la app en un teléfono: una compilación de desarrollo o un APK generado con EAS. La vista web (`npm run web`) sirve para
+  revisar pantallas.
+
+## Instalación y ejecución local
+Guía detallada, con solución de problemas: [`02_Codigo/agrotech/README.md`](02_Codigo/agrotech/README.md).
 
 ```bash
-cd 02_Codigo/agrotech/api && npm install && npm run dev      # aplica las migraciones pendientes al arrancar
-cd 02_Codigo/agrotech/app && npm install && npx expo start   # EXPO_PUBLIC_API_URL=auto en app/.env
-cd 02_Codigo/agrotech/e2e && npm install && npm run preparar && npm test && npm run banco
+# API
+cd 02_Codigo/agrotech/api
+cp .env.example .env        # ajustar DATABASE_URL y generar JWT_SECRETO
+npm ci
+npm run migrate
+npm run sembrar             # datos de demostración (opcional)
+npm run dev                 # http://localhost:3000/api/v1/salud
+
+# App
+cd ../app
+cp .env.example .env
+npm ci
+npm start
 ```
 
-En Windows: `02_Codigo/agrotech/herramientas/windows/iniciar-agrotech.cmd`. Guía completa en [02_Codigo/agrotech/README.md](02_Codigo/agrotech/README.md).
+Revisión local de toda la app con un solo comando (base de datos efímera y simulador de pagos):
+[`docs/diseno/REVISION_LOCAL.md`](02_Codigo/agrotech/docs/diseno/REVISION_LOCAL.md).
 
----
+## Variables de entorno
+Las plantillas con valores ficticios están en [`api/.env.example`](02_Codigo/agrotech/api/.env.example) y
+[`app/.env.example`](02_Codigo/agrotech/app/.env.example). Las principales de la API:
 
-## 📌 Descripción
+| Variable | Uso |
+|---|---|
+| `DATABASE_URL` | Conexión a PostgreSQL |
+| `JWT_SECRETO` | Firma de los tokens de sesión (obligatoria y robusta en producción) |
+| `WOMPI_*` | Llaves y secretos de Wompi; sin ellas el pago en línea queda desactivado |
+| `FOTOS_DRIVER`, `FOTOS_URL_BASE` | Almacenamiento y URL pública de las fotos (disco local o S3) |
+| `CORS_ORIGINS` | Orígenes web admitidos |
+| `FCM_CREDENCIALES` | Notificaciones push; sin ella los avisos llegan solo por WebSocket |
+| `CORREO_DRIVER`, `CORREO_REMITENTE` | Envío de correos (recuperación de contraseña) |
+| `LIMITE_*` | Límites de peticiones por tipo de operación |
 
-Los productores agrícolas pueden encontrar dificultades para comercializar sus productos directamente, especialmente cuando existen barreras geográficas, de conectividad y de acceso a herramientas digitales.
-
-AgroTech propone una plataforma móvil que permita:
-
-* Publicar productos agrícolas disponibles.
-* Gestionar inventario y precios.
-* Consultar productos por categoría y municipio.
-* Realizar pedidos.
-* Establecer comunicación directa entre productor y consumidor.
-* Consultar el estado de los pedidos.
-* Calificar a los productores.
-* Consultar indicadores básicos de ventas.
-* Trabajar con conectividad intermitente mediante almacenamiento local y sincronización.
-* Utilizar información geográfica para priorizar productores cercanos.
-
-El sistema está diseñado teniendo especialmente en cuenta las condiciones de conectividad y usabilidad presentes en entornos rurales.
-
-
-
-## 🎯 Objetivo
-
-Desarrollar y desplegar un **Producto Mínimo Viable de una aplicación móvil para la comercialización directa de productos agrícolas en Norte de Santander**, integrando un catálogo de productos y un módulo para la gestión y concertación de pedidos.
-
-### Objetivos específicos
-
-* Definir los requisitos funcionales, no funcionales y de información.
-* Diseñar una arquitectura orientada a usabilidad, eficiencia y sincronización asíncrona.
-* Implementar el sistema mediante un proceso de desarrollo ágil basado en Kanban.
-* Validar el producto mediante pruebas funcionales y de calidad.
-* Considerar las condiciones de conectividad de los usuarios rurales.
-* Medir el desempeño del proyecto y la calidad del producto durante las iteraciones.
-
----
-
-## 👥 Usuarios del sistema
-
-### 👨‍🌾 Productor agrícola
-
-Usuario encargado de:
-
-* Publicar productos.
-* Gestionar precios y cantidades disponibles.
-* Administrar su inventario.
-* Recibir y gestionar pedidos.
-* Comunicarse con consumidores.
-* Consultar sus ventas.
-
-### 🛒 Consumidor final
-
-Usuario encargado de:
-
-* Explorar el catálogo.
-* Buscar y filtrar productos.
-* Agregar productos al carrito.
-* Realizar pedidos.
-* Comunicarse con productores.
-* Consultar el historial de pedidos.
-* Calificar el servicio recibido.
-
-### 🛡️ Administrador
-
-Responsable de funciones de administración y moderación, incluyendo:
-
-* Gestión de reportes.
-* Moderación de contenido.
-* Gestión de cuentas.
-* Verificación de productores.
-* Supervisión de incumplimientos.
-* Gestión relacionada con privacidad y datos personales.
-
-
-
-# 🚀 Funcionalidades
-
-## MVP
-
-El alcance base del MVP contempla las siguientes funcionalidades principales:
-
-| Módulo             | Descripción                                           |
-| ----------------   | ----------------------------------------------------  |
-| 🔐 Autenticación  | Registro e inicio de sesión con roles                 |
-| 📦 Inventario     | Publicación y gestión de productos agrícolas          |
-| 🛍️ Catálogo       | Consulta y filtrado de productos                      |
-| 🛒 Pedidos        | Carrito, confirmación y gestión de pedidos            |
-| 💬 Comunicación   | Chat interno entre productor y consumidor             |
-| ⭐ Calificaciones | Evaluación del productor después de la entrega        |
-| 📊 Ventas         | Consulta de indicadores e historial de ventas         |
-| 📡 Offline        | Consulta local y sincronización al recuperar conexión |
-
-### Funcionalidades contempladas
-
-La especificación del sistema también contempla funcionalidades adicionales que pueden incorporarse progresivamente al producto:
-
-* Recuperación de contraseña.
-* Gestión de perfiles.
-* Pausar, editar y retirar publicaciones.
-* Búsqueda y ordenamiento avanzado.
-* Ordenamiento por cercanía.
-* Gestión del ciclo de estados de los pedidos.
-* Cancelación de pedidos.
-* Historial detallado de pedidos.
-* Notificaciones push.
-* Moderación de contenido.
-* Reportes de usuarios.
-* Gestión de autorización y supresión de datos personales.
-
-Estas funcionalidades forman parte de la especificación general y su incorporación al MVP se gestionará de acuerdo con las prioridades y capacidad del equipo.
-
-
-
-# 🏗️ Arquitectura
-
-AgroTech utiliza una arquitectura cliente-servidor desacoplada.
-
-```text
-┌───────────────────────────────────────────┐
-│              PRESENTACIÓN                 │
-│                                           │
-│       Aplicación móvil React Native       │
-│       Panel de administración web         │
-│       Caché / almacenamiento local        │
-└─────────────────────┬─────────────────────┘
-                      │
-              HTTPS / WebSocket
-                      │
-┌─────────────────────▼─────────────────────┐
-│              APLICACIÓN                   │
-│                                           │
-│             Backend Node.js               │
-│                                           │
-│  ┌──────────┐ ┌──────────┐ ┌───────────┐ │
-│  │ Auth     │ │ Catálogo │ │ Pedidos   │ │
-│  ├──────────┤ ├──────────┤ ├───────────┤ │
-│  │ Usuarios │ │ Ventas   │ │ Moderación│ │
-│  ├──────────┤ ├──────────┤ ├───────────┤ │
-│  │ Chat     │ │ Rating   │ │ Privacidad│ │
-│  └──────────┘ └──────────┘ └───────────┘ │
-│                                           │
-│          REST API + WebSockets            │
-└─────────────────────┬─────────────────────┘
-                      │
-┌─────────────────────▼─────────────────────┐
-│                  DATOS                    │
-│                                           │
-│         PostgreSQL + PostGIS              │
-│                                           │
-│      Usuarios · Productos · Pedidos       │
-│      Mensajes · Calificaciones            │
-└───────────────────────────────────────────┘
-
-              ┌──────────────────┐
-              │ Servicios        │
-              │ externos         │
-              ├──────────────────┤
-              │ Push             │
-              │ Correo           │
-              │ Imágenes         │
-              │ Geolocalización  │
-              └──────────────────┘
-```
-
----
-
-# 🧰 Stack tecnológico
-
-## Aplicación móvil
-
-* **React Native**
-* JavaScript
-* Almacenamiento local / caché
-* Sincronización asíncrona
-
-## Backend
-
-* **Node.js**
-* API REST
-* JWT
-* WebSockets
-* Bcrypt
+Nunca se suben archivos `.env`, credenciales de Firebase ni llaves al repositorio (`.gitignore`).
 
 ## Base de datos
-
-* **PostgreSQL**
-* **PostGIS**
-
-PostGIS permitirá gestionar información geográfica y realizar cálculos de distancia entre productores y consumidores.
-
-## Control y gestión
-
-* **Git**
-* **GitHub**
-* **Jira**
-* **Kanban**
-
----
-
-# 🔐 Seguridad
-
-La especificación contempla diferentes mecanismos de seguridad:
-
-* Autenticación mediante JWT.
-* Contraseñas almacenadas utilizando hashing seguro mediante Bcrypt.
-* Control de acceso según roles.
-* Bloqueo temporal después de múltiples intentos de autenticación fallidos.
-* Comunicación mediante HTTPS.
-* Gestión de sesiones.
-* Registro de operaciones relevantes mediante bitácora.
-* Tratamiento de datos personales.
-* Mecanismos relacionados con autorización, consulta, corrección y supresión de información personal.
-
----
-
-# 📡 Funcionamiento sin conexión
-
-Una característica importante de AgroTech es la capacidad de trabajar en escenarios con conectividad intermitente.
-
-Cuando el dispositivo pierde conexión:
-
-1. La aplicación detecta la ausencia de red.
-2. Activa el modo offline.
-3. Permite consultar información almacenada localmente.
-4. Registra determinadas operaciones en una cola local.
-5. Al recuperar la conexión, las operaciones pendientes se sincronizan.
-6. El servidor valida las operaciones.
-7. La aplicación actualiza la información local.
-
-Las operaciones que requieren comunicación inmediata con el servidor, como determinadas transacciones de pedidos y cambios de estado, pueden quedar bloqueadas mientras no exista conexión.
-
----
-
-# 🗄️ Modelo de datos
-
-El modelo relacional contempla principalmente las siguientes entidades:
-
-```text
-Usuarios
-   │
-   ├─────────────── Productos
-   │
-   └─────────────── Pedidos
-                         │
-                         └── Detalle_Pedidos
-                         
-Pedidos
-   │
-   ├─────────────── Mensajes_Chat
-   │
-   └─────────────── Calificaciones
-```
-
-### Entidades principales
-
-* `Usuarios`
-* `Productos`
-* `Pedidos`
-* `Detalle_Pedidos`
-* `Mensajes_Chat`
-* `Calificaciones`
-
-El diseño busca mantener la integridad referencial y soportar las operaciones transaccionales relacionadas con inventario y pedidos.
-
----
-
-# 🔄 Flujo principal de compra
-
-```text
-Consumidor
-    │
-    ▼
-Explora catálogo
-    │
-    ▼
-Selecciona productos
-    │
-    ▼
-Agrega al carrito
-    │
-    ▼
-Confirma pedido
-    │
-    ▼
-Backend valida stock
-    │
-    ├── Stock insuficiente
-    │       └── Rechaza operación
-    │
-    └── Stock disponible
-            │
-            ▼
-      Reserva/descuenta stock
-            │
-            ▼
-       Crea pedido
-            │
-            ▼
-      Notifica productor
-            │
-            ▼
-       Gestiona entrega
-            │
-            ▼
-          Entregado
-            │
-            ▼
-       Calificación
-```
-
----
-
-# 📋 Requisitos funcionales principales
-
-| ID    | Funcionalidad         | Prioridad |
-| ----- | --------------------- | --------- |
-| RF-01 | Autenticación         | Alta      |
-| RF-02 | Gestión de inventario | Alta      |
-| RF-03 | Catálogo              | Alta      |
-| RF-04 | Pedidos               | Alta      |
-| RF-05 | Comunicación          | Media     |
-| RF-06 | Calificaciones        | Media     |
-| RF-07 | Reportes de ventas    | Media     |
-
----
-
-# ⚙️ Requisitos no funcionales
-
-Entre los principales requisitos de calidad definidos se encuentran:
-
-### Rendimiento
-
-El catálogo debe tener un tiempo de carga máximo de referencia de **3 segundos bajo una conexión 3G**.
-
-### Usabilidad
-
-La interfaz debe utilizar:
-
-* Íconos grandes.
-* Alto contraste.
-* Navegación sencilla.
-* Flujos minimalistas.
-
-### Disponibilidad
-
-La aplicación debe soportar consultas temporales mediante almacenamiento local cuando exista conectividad intermitente.
-
-### Seguridad
-
-Las contraseñas deben almacenarse utilizando mecanismos de hashing seguro como Bcrypt.
-
----
-
-# 🧪 Pruebas y calidad
-
-El proyecto contempla pruebas funcionales, pruebas de caja negra y pruebas de usabilidad.
-
-Los criterios de aceptación definidos incluyen validaciones para:
-
-* Registro e inicio de sesión.
-* Publicación de productos.
-* Funcionamiento offline.
-* Confirmación de pedidos.
-* Comunicación mediante chat.
-* Manejo de credenciales inválidas.
-
-### Métricas de calidad
-
-Se contemplan, entre otras:
-
-* Densidad de errores.
-* Densidad de defectos.
-* EED (Error Effectiveness Detection).
-* Porcentaje de criterios de aceptación aprobados.
-* Tiempo de carga del catálogo.
-* SUS (System Usability Scale).
-* Tasa de éxito en tareas críticas.
-* Disponibilidad.
-* Tasa de sincronización sin errores.
-* Vulnerabilidades críticas.
-* Tiempo medio de corrección de errores.
-
-Algunas metas definidas en el documento incluyen:
-
-| Métrica                        | Meta        |
-| ------------------------------ | ----------- |
-| Carga del catálogo             | ≤ 3 s en 3G |
-| SUS                            | ≥ 68        |
-| Éxito en tareas críticas       | ≥ 80 %      |
-| Sincronización sin errores     | ≥ 98 %      |
-| Disponibilidad durante piloto  | ≥ 99 %      |
-| EED                            | ≥ 0,90      |
-| Vulnerabilidades críticas      | 0           |
-| Corrección de errores críticos | ≤ 48 h      |
-
----
-
-# 📊 Gestión del proyecto
-
-AgroTech utiliza un flujo de trabajo basado en **Kanban**.
-
-### Flujo
-
-```text
-┌─────────┐
-│ To Do   │
-└────┬────┘
-     │
-     ▼
-┌─────────────┐
-│ In Progress │
-└──────┬──────┘
-       │
-       ▼
-┌────────────┐
-│ QA / Review│
-└──────┬─────┘
-       │
-       ▼
-┌─────────┐
-│  Done   │
-└─────────┘
-```
-
-### Herramientas
-
-* **Jira:** gestión de tareas, backlog y flujo Kanban.
-* **GitHub:** repositorio y control de versiones.
-* **Git:** estrategia de ramas y control del código.
-* **Pull Requests:** revisión y trazabilidad del desarrollo.
-
-Se busca mantener una relación entre las tareas de Jira y los Pull Requests correspondientes.
-
----
-
-# 👨‍💻 Equipo
-
-| Integrante                     | Rol principal      | Rol secundario     |
-| ------------------------------ | ------------------ | ------------------ |
-| Julio Sebastian Carrillo Reyes | Project Manager    | Software Architect |
-| Julio Leandro Duran Pacheco    | Frontend Developer | QA / Tester        |
-| Geron José Vergara García      | Backend Developer  | DevOps             |
-
-### Responsabilidades
-
-**Project Manager / Software Architect**
-
-* Gestión del proyecto.
-* Administración del backlog.
-* Seguimiento de tareas.
-* Arquitectura del sistema.
-* Decisiones tecnológicas.
-
-**Frontend Developer / QA**
-
-* Desarrollo de la aplicación móvil.
-* Diseño de interfaces.
-* Usabilidad y accesibilidad.
-* Pruebas funcionales.
-* Pruebas de calidad.
-
-**Backend Developer / DevOps**
-
-* Desarrollo de la API.
-* Diseño de base de datos.
-* Lógica de negocio.
-* Administración del repositorio.
-* Entornos de prueba y despliegue.
-
----
-
-# ⚠️ Gestión de riesgos
-
-El proyecto contempla un Plan de Reducción, Supervisión y Gestión del Riesgo (RSGR).
-
-Entre los riesgos identificados se encuentran:
-
-* Intermitencia o caída de conectividad rural.
-* Baja alfabetización digital.
-* Inexperiencia en React Native.
-* Alcance del MVP superior a la capacidad del equipo.
-* Ausencia o baja dedicación de un integrante.
-* Cambios de requisitos.
-* Inconsistencias de inventario.
-* Incompatibilidad con smartphones antiguos.
-* Participación insuficiente de productores.
-* Riesgos relacionados con el tratamiento de datos personales.
-
-La exposición al riesgo se calcula mediante:
-
-```text
-ER = P × C
-```
-
-donde:
-
-* `P` = probabilidad de ocurrencia.
-* `C` = costo estimado de las consecuencias en semanas.
-
-El documento establece una línea de corte de:
-
-```text
-ER ≥ 1.0
-```
-
-para los riesgos que requieren un plan formal de reducción, supervisión y gestión.
-
----
-
-# 📏 Métricas del proyecto
-
-El proyecto utiliza **Puntos de Función (PF)** como medida orientada a la funcionalidad.
-
-También se contemplan:
-
-* Esfuerzo en persona-mes.
-* Productividad.
-* Tiempo de ciclo.
-* Throughput.
-* WIP.
-* Avance real.
-* Desviación del esfuerzo.
-* Trazabilidad entre Jira y GitHub.
-
-Las métricas son consideradas inicialmente como valores de planificación y deberán recalibrarse con datos reales obtenidos durante las iteraciones.
-
----
-
-# 🗺️ Roadmap
-
-### Fase 1 — Fundamentos
-
-* [x] Configuración del repositorio.
-* [x] Configuración del proyecto React Native.
-* [x] Configuración del backend Node.js.
-* [x] Configuración de PostgreSQL.
-* [x] Configuración del entorno de desarrollo.
-* [x] Definición de ramas y flujo Git.
-
-### Fase 2 — Autenticación
-
-* [x] Registro.
-* [x] Inicio de sesión.
-* [x] Roles Productor / Consumidor.
-* [x] JWT.
-* [x] Hashing de contraseñas.
-* [x] Recuperación de contraseña.
-
-### Fase 3 — Productos y catálogo
-
-* [x] Publicación de productos.
-* [x] Gestión de inventario.
-* [x] Carga de fotografías.
-* [x] Catálogo.
-* [x] Filtros.
-* [x] Búsqueda.
-* [x] Ordenamiento.
-
-### Fase 4 — Pedidos
-
-* [x] Carrito.
-* [x] Confirmación de pedidos.
-* [x] Control de inventario.
-* [x] Estados del pedido.
-* [x] Cancelación.
-* [x] Historial.
-
-### Fase 5 — Comunicación
-
-* [x] Chat.
-* [x] WebSockets.
-* [x] Notificaciones.
-* [x] Eventos relacionados con pedidos.
-
-### Fase 6 — Calidad y piloto
-
-* [x] Pruebas funcionales.
-* [ ] Pruebas de usabilidad.
-* [x] Pruebas de conectividad intermitente.
-* [x] Medición de métricas.
-* [x] Corrección de errores.
-* [ ] Piloto con usuarios.
-
----
-
-# 🚧 Limitaciones actuales
-
-* El pago en línea (Wompi, [ADR-001](01_Documentacion/04_Decisiones_tecnicas/ADR-001-pasarela-de-pago.md)) está integrado en modo de pruebas (sandbox); el medio principal del piloto sigue siendo el pago contra entrega.
-* Las pruebas de usabilidad (SUS), las notificaciones push con la app cerrada y la prueba en Android de gama baja se ejecutan en el piloto con usuarios.
-
-Además, algunas funcionalidades especificadas en el documento general pueden ser incorporadas posteriormente dependiendo del alcance definitivo del MVP.
-
----
-
-# 📚 Documentación
-
-La documentación completa está en [`01_Documentacion/`](01_Documentacion) (entregas en [`01_Entregas`](01_Documentacion/01_Entregas)) y las pruebas en [`03_Pruebas_del_Sistema/`](03_Pruebas_del_Sistema). Incluye:
-
-* Especificación de Requisitos de Software (SRS).
-* Requisitos funcionales.
-* Requisitos no funcionales.
-* Requisitos de información.
-* Casos de uso.
-* Requisitos de aceptación.
-* Modelo entidad-relación.
-* Diagramas de arquitectura.
-* Diagrama de despliegue.
-* Diagrama de secuencia.
-* Plan de gestión de riesgos.
-* Métricas del proyecto y proceso.
-* Métricas de calidad.
-* Referencias bibliográficas.
-* Informe de pruebas del sistema, banco de pruebas y registro de errores.
-
----
-
-# 🎓 Contexto académico
-
-**Proyecto:** AgroTech
-**Asignatura:** Ingeniería de Software II
-**Código:** 167415
-**Institución:** Universidad de Pamplona
-**Facultad:** Ingenierías y Arquitecturas
-**Año:** 2026
-
----
-
-# 👨‍💻 Autores
-
-**Julio Sebastian Carrillo Reyes**
-Project Manager / Software Architect
-
-**Julio Leandro Duran Pacheco**
-Frontend Developer / QA Tester
-
-**Geron José Vergara García**
-Backend Developer / DevOps
-
----
-
-# 📄 Licencia
-
-Este proyecto se desarrolla con fines académicos dentro del contexto de la asignatura **Ingeniería de Software II** de la Universidad de Pamplona.
-
-La licencia definitiva del código será definida por el equipo antes de realizar una distribución pública del software.
-
----
-
-## 🌱 AgroTech
-
-> Tecnología para conectar directamente el campo con quienes consumen sus productos.
+- Migraciones versionadas en [`db/migrations/`](02_Codigo/agrotech/db/migrations/) (001 a 007). `npm run migrate` aplica las
+  pendientes y la API también las aplica al arrancar.
+- `npm run sembrar` crea productores, consumidores y productos de demostración con fotos de referencia.
+- `npm run crear-admin` crea la cuenta del administrador.
+
+## Pruebas
+| Suite | Comando | Alcance |
+|---|---|---|
+| API unitarias | `npm run test:unit` (en `api`) | Servicios, políticas, pagos y utilidades |
+| API integración | `npm run test:integration` (en `api`) | Endpoints contra PostgreSQL + PostGIS |
+| App | `npm test` (en `app`) | Componentes, pantallas, sincronización y sesión |
+| Sistema | `npm run preparar && npm test` (en `e2e`) | API, WebSocket y app web con Playwright |
+| Banco de pruebas | `npm run banco` (en `e2e`) | Casos BP del banco de pruebas |
+| Lint | `npm run lint` (en `api`, `app` y `e2e`) | ESLint |
+
+La integración continua (`.github/workflows/ci.yml`) ejecuta lint y pruebas de la API (con PostGIS) y de la app en cada push y
+pull request hacia `main`. Las pruebas de sistema (`e2e.yml`) se ejecutan en los pull requests hacia `main`, a demanda y una
+vez al día. Detalle en [`docs/pruebas/`](02_Codigo/agrotech/docs/pruebas/) y [`e2e/README.md`](02_Codigo/agrotech/e2e/README.md).
+
+## Pagos
+- Integración con Wompi: checkout web, retorno a la app por enlace profundo, eventos con firma verificada, consulta activa y
+  conciliación de pagos pendientes.
+- La app nunca da un pago por aprobado por sí misma: el estado lo confirma la API a partir de Wompi.
+- En desarrollo y en las pruebas se usa un simulador local; el entorno de pruebas real de Wompi (Sandbox) está pendiente de
+  verificación de punta a punta. No se procesan pagos reales.
+- Documentación: [`docs/pagos/PAGOS_WOMPI.md`](02_Codigo/agrotech/docs/pagos/PAGOS_WOMPI.md) y
+  [`docs/pagos/SANDBOX_WOMPI.md`](02_Codigo/agrotech/docs/pagos/SANDBOX_WOMPI.md).
+
+## Seguridad
+- Contraseñas con bcrypt, sesiones con JWT y autorización por rol y por propietario del recurso.
+- Límites de peticiones en autenticación y operaciones sensibles, y políticas de arranque que impiden iniciar en producción
+  con secretos débiles o de prueba.
+- Webhooks de pago con firma verificada; datos locales del teléfono cifrados con la clave en el almacén seguro.
+- Privacidad: el teléfono del usuario solo se muestra a la contraparte de un pedido; exportación y supresión de datos.
+- Dependabot y las alertas de seguridad de GitHub vigilan las dependencias.
+- Para informar de una vulnerabilidad, contacta al titular del repositorio por un canal privado; no publiques detalles
+  explotables en issues.
+
+## Estado del proyecto
+- App móvil y API completas para los tres roles, con pruebas automatizadas en verde en el entorno de desarrollo.
+- Sin despliegue: el alojamiento en la nube, el APK de distribución interna, las verificaciones en un teléfono físico y el
+  Sandbox de Wompi de punta a punta son los siguientes pasos.
+- Versión de los paquetes: 1.1.1. Historial de cambios: [`CHANGELOG.md`](02_Codigo/agrotech/CHANGELOG.md).
+
+## Hoja de ruta
+1. Clasificar y resolver los hallazgos pendientes para producción.
+2. Desplegar la API, PostgreSQL/PostGIS y el almacenamiento de fotos en un proveedor en la nube, con HTTPS.
+3. Generar un APK de distribución interna y verificarlo en un teléfono físico (cifrado, notificaciones y enlaces profundos).
+4. Verificar los pagos con el Sandbox de Wompi de punta a punta.
+5. Auditoría independiente final.
+6. Más adelante: versión web.
+
+## Capturas
+| Catálogo | Producto | Carrito | Pago |
+|---|---|---|---|
+| ![Catálogo](02_Codigo/agrotech/docs/diseno/capturas/despues/01_catalogo.png) | ![Ficha de producto](02_Codigo/agrotech/docs/diseno/capturas/despues/02_ficha.png) | ![Carrito](02_Codigo/agrotech/docs/diseno/capturas/despues/04_carrito.png) | ![Pago aprobado](02_Codigo/agrotech/docs/diseno/capturas/despues/09_pago_aprobado.png) |
+
+| Inicio del productor | Pedidos del productor | Panel del administrador |
+|---|---|---|
+| ![Inicio del productor](02_Codigo/agrotech/docs/diseno/capturas/pantallas/normal/productor_01_inicio.png) | ![Pedidos](02_Codigo/agrotech/docs/diseno/capturas/pantallas/normal/productor_05_pedidos.png) | ![Panel](02_Codigo/agrotech/docs/diseno/capturas/pantallas/normal/administrador_01_panel.png) |
+
+Capturas tomadas de la vista web de la app en tamaño de teléfono. Sistema de diseño:
+[`docs/diseno/SISTEMA_DE_DISENO.md`](02_Codigo/agrotech/docs/diseno/SISTEMA_DE_DISENO.md).
+
+## Créditos y atribuciones
+- Fotografías de los productos de demostración, tipografías e iconos de terceros: ver [`ATRIBUCIONES.md`](ATRIBUCIONES.md).
+- Las dependencias de npm conservan sus propias licencias, incluidas en cada paquete.
+- Este repositorio no concede una licencia general de uso del código: todos los derechos reservados salvo autorización
+  expresa de su titular.

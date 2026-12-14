@@ -1,18 +1,21 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { CampoTexto } from '../../componentes/CampoTexto';
 import { BotonGrande } from '../../componentes/BotonGrande';
 import { Aviso } from '../../componentes/Aviso';
+import { TituloPantalla } from '../../componentes/TituloPantalla';
 import { useSesion } from '../../sesion/SesionContext';
 import { useConexion } from '../../hooks/useConexion';
 import { mensajeDeError, validarInicio } from '../../validacion/cuenta';
-import { colores, espacio, texto } from '../../tema/tema';
+import { marco } from '../../tema/pantalla';
+import { colores, espacio, grosor, tipo } from '../../tema/tema';
 
 /**
  * CU-21 · Iniciar sesión (wireframe de acceso).
  * Correo o celular + contraseña. Mensaje genérico ante credenciales inválidas (A1),
  * aviso de bloqueo con la hora de desbloqueo y aviso sin señal sin borrar lo escrito (A4).
+ * Jerarquía: ingresar es la acción principal; «¿Olvidó su contraseña?» la acompaña; crear cuenta va aparte.
  */
 export default function IniciarSesion() {
   const router = useRouter();
@@ -43,9 +46,9 @@ export default function IniciarSesion() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-        <Text style={styles.titulo} accessibilityRole="header">Ingrese a su cuenta</Text>
+    <KeyboardAvoidingView style={marco.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={marco.formulario} keyboardShouldPersistTaps="handled">
+        <TituloPantalla icono="candado" titulo="Ingrese a su cuenta" subtitulo="Con el correo o el celular con que se registró." />
 
         {!enLinea ? <Aviso tipo="sinSenal" mensaje="Sin señal. Necesita conexión para iniciar sesión." /> : null}
         {errorGeneral ? <Aviso mensaje={errorGeneral} testID="error-sesion" /> : null}
@@ -82,16 +85,17 @@ export default function IniciarSesion() {
           deshabilitado={enviando || !enLinea}
         />
         <BotonGrande titulo="¿Olvidó su contraseña?" variante="secundario" onPress={() => router.push('/recuperar')} />
-        <Text style={styles.separador}>¿Todavía no tiene cuenta?</Text>
-        <BotonGrande titulo="Crear cuenta" variante="secundario" onPress={() => router.replace('/registro')} />
+        <View style={styles.otra}>
+          <Text style={styles.separador}>¿Todavía no tiene cuenta?</Text>
+          <BotonGrande titulo="Crear cuenta" variante="secundario" onPress={() => router.replace('/registro')} />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.l },
-  titulo: { fontSize: texto.grande, fontWeight: '700', color: colores.texto, marginBottom: espacio.l },
-  separador: { fontSize: texto.base, color: colores.textoSecundario, textAlign: 'center', marginTop: espacio.l },
+  // Crear cuenta queda separado por una línea: es otra tarea, no una alternativa de ingresar.
+  otra: { marginTop: espacio.l, paddingTop: espacio.l, borderTopWidth: grosor.fino, borderTopColor: colores.divisor },
+  separador: { ...tipo.cuerpo, color: colores.textoSecundario, textAlign: 'center', marginBottom: espacio.xs },
 });

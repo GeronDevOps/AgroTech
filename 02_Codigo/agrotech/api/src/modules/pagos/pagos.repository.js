@@ -25,6 +25,42 @@ function createPagosRepository() {
       return rows[0];
     },
 
+    async pagoPorReferencia(db, referencia) {
+      const { rows } = await db.query('SELECT * FROM pago WHERE referencia = $1', [referencia]);
+      return rows[0] || null;
+    },
+
+    /** Último intento del pedido (vigente o no). */
+    async ultimoPago(db, idPedido) {
+      const { rows } = await db.query('SELECT * FROM pago WHERE id_pedido = $1 ORDER BY creado_en DESC LIMIT 1', [idPedido]);
+      return rows[0] || null;
+    },
+
+    /** AT-05-001: los intentos pendientes del pedido pasan a ERROR (cancelación o vencimiento). Devuelve los afectados. */
+    async anularPendientes(db, idPedido) {
+      const { rows } = await db.query(
+        "UPDATE pago SET estado = 'ERROR' WHERE id_pedido = $1 AND estado = 'PENDIENTE' RETURNING id_pago",
+        [idPedido],
+      );
+      return rows;
+    },
+
+    /** AT-05-001: intentos pendientes con más de `minutos` (conciliación), los más antiguos primero. */
+    async pendientesAntiguos(db, { minutos, limite }) {
+      const { rows } = await db.query(
+        `SELECT * FROM pago WHERE estado = 'PENDIENTE' AND creado_en <= now() - make_interval(mins => $1)
+         ORDER BY creado_en LIMIT $2`,
+        [minutos, limite],
+      );
+      return rows;
+    },
+
+    /** Vence un intento solo si sigue pendiente (otra vía pudo resolverlo mientras tanto). Devuelve 1 o 0. */
+    async vencerPendiente(db, idPago) {
+      const r = await db.query("UPDATE pago SET estado = 'ERROR' WHERE id_pago = $1 AND estado = 'PENDIENTE'", [idPago]);
+      return r.rowCount;
+    },
+
     async bloquearPagoPorReferencia(db, referencia) {
       const { rows } = await db.query('SELECT * FROM pago WHERE referencia = $1 FOR UPDATE', [referencia]);
       return rows[0] || null;

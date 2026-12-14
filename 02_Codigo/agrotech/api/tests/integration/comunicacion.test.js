@@ -69,6 +69,11 @@ describe('CU-05 · Chat por pedido (AGRO-11)', () => {
   test('solo las partes del pedido pueden leer o escribir (404 para los demás)', async () => {
     expect((await mensaje(maria.token, pedido.id, 'Hola')).status).toBe(404);
     expect((await get(luis.token, `/pedidos/${pedido.id}/mensajes`)).status).toBe(404);
+    // IDOR (AT-05-002): marcar como leídos los mensajes de un pedido ajeno tampoco es posible ni cambia nada.
+    await mensaje(andres.token, pedido.id, 'Para Rosa');
+    expect((await post(maria.token, `/pedidos/${pedido.id}/mensajes/leidos`)).status).toBe(404);
+    expect((await post(luis.token, `/pedidos/${pedido.id}/mensajes/leidos`)).status).toBe(404);
+    expect((await get(rosa.token, `/pedidos/${pedido.id}`)).body.pedido.mensajesSinLeer).toBe(1);
   });
 
   test('CU-05 A2: con el pedido entregado el chat queda en solo lectura', async () => {
@@ -205,6 +210,21 @@ describe('Dispositivos para push (AGRO-20 · CU-16 paso 1)', () => {
     expect((await dispositivo(TOKEN)).id_usuario).toBe(luis.id);
   });
 
+  test('AI-SEG-08: reasignar un token vigente de otra cuenta queda en la bitácora con el dueño anterior', async () => {
+    const reasignaciones = async () => (await pool.query(
+      "SELECT id_usuario, id_entidad FROM bitacora WHERE accion = 'DISPOSITIVO_REASIGNADO' ORDER BY fecha",
+    )).rows;
+    await post(rosa.token, '/dispositivos', { token: TOKEN });
+    await post(rosa.token, '/dispositivos', { token: TOKEN }); // mismo dueño: no es reasignación
+    expect(await reasignaciones()).toEqual([]);
+    await post(luis.token, '/dispositivos', { token: TOKEN });
+    expect(await reasignaciones()).toEqual([{ id_usuario: luis.id, id_entidad: rosa.id }]);
+    // Tras cerrar sesión (token INVALIDO) la reasignación es el flujo normal y no se registra.
+    await require('supertest')(app).delete(`/api/v1/dispositivos/${encodeURIComponent(TOKEN)}`).set('Authorization', `Bearer ${luis.token}`);
+    await post(rosa.token, '/dispositivos', { token: TOKEN });
+    expect(await reasignaciones()).toHaveLength(1);
+  });
+
   test('al cerrar sesión se invalida (solo el dueño)', async () => {
     await post(rosa.token, '/dispositivos', { token: TOKEN });
     const del = (t) => require('supertest')(app).delete(`/api/v1/dispositivos/${encodeURIComponent(TOKEN)}`).set('Authorization', `Bearer ${t}`);
@@ -212,6 +232,17 @@ describe('Dispositivos para push (AGRO-20 · CU-16 paso 1)', () => {
     expect((await dispositivo(TOKEN)).estado).toBe('VIGENTE');
     await del(rosa.token);
     expect((await dispositivo(TOKEN)).estado).toBe('INVALIDO');
+  });
+
+  test('O-1: baja sin sesión del teléfono que cerró sesión sin señal (solo con el token, que la API nunca devuelve)', async () => {
+    await post(rosa.token, '/dispositivos', { token: TOKEN });
+    const baja = (cuerpo) => require('supertest')(app).post('/api/v1/dispositivos/baja').send(cuerpo);
+    expect((await baja({ token: TOKEN })).status).toBe(204);
+    expect((await dispositivo(TOKEN)).estado).toBe('INVALIDO');
+    // Un token desconocido responde igual (no revela si existe) y uno mal formado es 400.
+    expect((await baja({ token: 'fcm-desconocido-0123456789-abcdefgh' })).status).toBe(204);
+    expect((await baja({ token: 'corto' })).status).toBe(400);
+    expect((await baja({})).status).toBe(400);
   });
 
   test('400 con token o plataforma inválidos', async () => {

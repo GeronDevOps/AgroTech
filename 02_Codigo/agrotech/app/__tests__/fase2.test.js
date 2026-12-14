@@ -184,10 +184,10 @@ describe('CU-10 · Pausar y retirar una publicación', () => {
         ? [200, { producto: { ...papa, estado: 'PAUSADA', version: 2 } }]
         : [409, { error: { codigo: 'PEDIDOS_EN_CURSO', mensaje: 'Tiene un pedido en curso con este producto. Puede pausarla ahora y retirarla cuando se entreguen.', detalles: { pedidos: 1 } } }]),
     });
-    await pulsar('⏸ Pausar publicación');
+    await pulsar('Pausar publicación');
     expect(await screen.findByTestId('aviso-editar')).toHaveTextContent(/pausada/);
-    expect(await screen.findByRole('button', { name: '▶ Reactivar publicación' })).toBeTruthy();
-    await pulsar('🗑 Retirar publicación');
+    expect(await screen.findByRole('button', { name: 'Reactivar publicación' })).toBeTruthy();
+    await pulsar('Retirar publicación');
     await pulsar('Sí, retirar');
     expect(await screen.findByTestId('aviso-editar')).toHaveTextContent(/pedido en curso/);
     expect(llamadas.filter((l) => l.clave === 'PATCH /productos/p-papa/estado').map((l) => l.cuerpo)).toEqual([
@@ -215,7 +215,7 @@ describe('CU-14 / CU-15 · Cancelar e historial', () => {
       'GET /pedidos?estado=activos': () => [200, { pedidos: [] }],
       'GET /pedidos': () => [200, { pedidos: [pedidoApi({ estado: 'ENTREGADO' })] }],
     });
-    expect(await screen.findByRole('button', { name: '🛒 Ir al catálogo' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Ir al catálogo' })).toBeTruthy();
     await fireEvent.press(await screen.findByRole('radio', { name: 'Finalizados' }));
     expect(await screen.findByText(/Rosa P\./)).toBeTruthy();
     await fireEvent.press(await screen.findByRole('radio', { name: 'Últimos 30 días' }));
@@ -257,5 +257,24 @@ describe('CU-18 · Panel de administración', () => {
     await pulsar('Registrar decisión');
     expect(await screen.findByTestId('aviso-reporte-admin')).toHaveTextContent(/Decisión registrada/);
     expect(llamadas.find((l) => l.clave === 'POST /admin/reportes/r1/resolver').cuerpo).toEqual({ decision: 'OCULTAR', resolucion: 'Precio fuera de mercado.', malintencionado: false, confirmar: false });
+  });
+
+  test('R-29: la cola de reportes muestra el total y carga la página siguiente con «Cargar más»', async () => {
+    const rep = (n) => ({
+      id: `r${n}`, tipoContenido: 'PRODUCTO', idContenido: `p${n}`, motivo: 'FRAUDE', motivoTexto: 'Fraude', descripcion: `Reporte ${n}`,
+      estado: 'PENDIENTE', fecha: '2026-11-10T10:00:00Z', reportante: 'Andrés Contreras', reportado: 'Rosa Peñaranda', reportesDelContenido: 1,
+    });
+    const { llamadas } = await abrirComo(usuarioAdmin, '/administrador/reportes', {
+      'GET /admin/resumen': () => [200, { reportesAbiertos: 3 }],
+      'GET /admin/reportes?estado=abiertos': () => [200, { reportes: [rep(1), rep(2)], pagina: 1, total: 3, hayMas: true }],
+      'GET /admin/reportes?estado=abiertos&pagina=2': () => [200, { reportes: [rep(2), rep(3)], pagina: 2, total: 3, hayMas: false }],
+    });
+    expect(await screen.findByTestId('reportes-total')).toHaveTextContent('3 reportes');
+    expect(screen.queryByText('“Reporte 3”')).toBeNull();
+    await pulsar('Cargar más');
+    expect(await screen.findByText('“Reporte 3”')).toBeTruthy();
+    expect(screen.getAllByText('“Reporte 2”')).toHaveLength(1); // sin duplicados si la cola cambió entre páginas
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).toBeNull();
+    expect(llamadas.filter((l) => l.clave.startsWith('GET /admin/reportes?'))).toHaveLength(2);
   });
 });

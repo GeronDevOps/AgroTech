@@ -113,6 +113,10 @@ export async function descargarCambios() {
     await aplicarPull(r, { primeraPagina: pagina === 0 });
     if (!r.hayMas || !r.siguiente) break;
     params = r.siguiente;
+    // R-09: si se agotan las páginas de este ciclo, la marca es el cursor de la página pendiente (anterior a
+    // servidorEn): el siguiente ciclo continúa desde ahí en vez de saltarse los productos que faltaban.
+    // Los pedidos y los retirados ya llegaron completos en la primera página; repetirlos no hace daño.
+    if (pagina === PAGINAS_MAX - 1) marca = r.siguiente.desde;
   }
   await guardarMeta('ultima_sincronizacion', marca);
   await guardarMeta('ultima_sincronizacion_local', new Date().toISOString());
