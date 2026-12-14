@@ -6,6 +6,7 @@ import { SincronizacionProvider } from '../sync/SincronizacionContext';
 import { TiempoRealProvider } from '../tiempoReal/TiempoRealContext';
 import { useNotificacionesPush } from '../notificaciones/push';
 import { AvisoPrivacidadNuevo } from '../componentes/AvisoPrivacidadNuevo';
+import { useFuentesListas } from '../tema/fuentes';
 import { colores } from '../tema/tema';
 
 /**
@@ -28,8 +29,12 @@ export default function RootLayout() {
 }
 
 function Navegador() {
-  const { rol, cargando, usuario } = useSesion();
+  const { rol, cargando: cargandoSesion, usuario } = useSesion();
   useNotificacionesPush(usuario);
+  // AT-07-001: las fuentes van empaquetadas; mientras se registran se cubre la pantalla igual que con la sesión.
+  // Si fallan, la app sigue con la fuente del sistema (useFuentesListas devuelve true).
+  const fuentesListas = useFuentesListas();
+  const cargando = cargandoSesion || !fuentesListas;
   return (
     <View style={styles.raiz}>
       <Stack screenOptions={{ headerShown: false }}>

@@ -11,7 +11,8 @@ import { useSesion } from '../sesion/SesionContext';
 import { useSincronizacion } from '../sync/SincronizacionContext';
 import { useTiempoReal } from '../tiempoReal/TiempoRealContext';
 import { mensajeDeError } from '../validacion/cuenta';
-import { colores, espacio, texto, toque } from '../tema/tema';
+import { Icono } from './Icono';
+import { colores, elevacion, espacio, grosor, medida, movimiento, radio, tamanoIcono, tipo, toque } from '../tema/tema';
 
 export const MAX_CARACTERES = 500;
 const CERRADOS = ['ENTREGADO', 'CANCELADO'];
@@ -32,8 +33,8 @@ function unir(servidor, ops, idPedido, idUsuario) {
 /**
  * CU-05 · Chat sobre un pedido (wireframe 5). Mismo componente para productor y consumidor.
  * - Historial del servidor (o del teléfono sin señal); mensajes nuevos en tiempo real por WebSocket (CA-09).
- * - Sin señal el mensaje queda "⏳ Pendiente" y se reenvía solo, con el mismo id (A1).
- * - Al abrir se marcan leídos los recibidos; el emisor ve "✓✓ Leído" (paso 4).
+ * - Sin señal el mensaje queda «Pendiente» (reloj de arena) y se reenvía solo, con el mismo id (A1).
+ * - Al abrir se marcan leídos los recibidos; el emisor ve «Leído» con doble marca (paso 4).
  * - Pedido entregado o cancelado: solo lectura (A2). Vacío o más de 500 caracteres: no se envía (A3).
  */
 export function PantallaChat({ idPedido }) {
@@ -78,7 +79,7 @@ export function PantallaChat({ idPedido }) {
     setOps(await operaciones().catch(() => []));
   }, [idPedido, usuario.id, operaciones, marcarLeidos]);
 
-  // Al abrir, al volver a la pantalla y al terminar cada sincronización (los ⏳ pasan a enviados).
+  // Al abrir, al volver a la pantalla y al terminar cada sincronización (los mensajes pendientes pasan a enviados).
   useFocusEffect(useCallback(() => {
     enFoco.current = true;
     cargar();
@@ -144,7 +145,10 @@ export function PantallaChat({ idPedido }) {
         onContentSizeChange={() => scroll.current && scroll.current.scrollToEnd({ animated: false })}
         accessibilityLabel={`Conversación con ${contraparte}`}
       >
-        <Text style={styles.privacidad}>🔒 Acuerden aquí la entrega. No hace falta compartir su teléfono.</Text>
+        <View style={styles.privacidad}>
+          <Icono nombre="candado" tamano={tamanoIcono.s} color={colores.textoSecundario} />
+          <Text style={styles.privacidadTexto}>Acuerden aquí la entrega. No hace falta compartir su teléfono.</Text>
+        </View>
         {!mensajes.length ? <Text style={styles.vacio} testID="chat-vacio">Aún no hay mensajes. Escriba el primero.</Text> : null}
         {mensajes.map((m) => <Burbuja key={m.id} mensaje={m} propio={m.idEmisor === usuario.id} contraparte={contraparte} />)}
       </ScrollView>
@@ -169,35 +173,43 @@ export function PantallaChat({ idPedido }) {
             accessibilityState={{ disabled: !puedeEnviar }}
             disabled={!puedeEnviar}
             onPress={enviar}
-            style={({ pressed }) => [styles.enviar, !puedeEnviar && styles.enviarInactivo, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [styles.enviar, !puedeEnviar && styles.enviarInactivo, pressed && styles.presionado]}
           >
-            <Text style={styles.enviarTexto}>➤</Text>
+            <Icono nombre="enviar" tamano={tamanoIcono.l} color={puedeEnviar ? colores.textoSobrePrimario : colores.deshabilitadoTexto} />
           </Pressable>
         </View>
       ) : (
         <View style={styles.cerrado} testID="chat-cerrado">
-          <Text style={styles.cerradoTexto}>🔒 El pedido terminó: el chat quedó en solo lectura.</Text>
+          <Icono nombre="candado" tamano={tamanoIcono.m} color={colores.textoSecundario} />
+          <Text style={styles.cerradoTexto}>El pedido terminó: el chat quedó en solo lectura.</Text>
         </View>
       )}
     </KeyboardAvoidingView>
   );
 }
 
+/** Estado de entrega de un mensaje propio: icono y palabra (el lector de pantalla oye la palabra). */
+function estadoEntrega(m) {
+  if (m.cola === 'CON_ERROR') return { icono: 'alerta', texto: `No se envió: ${m.error ? m.error.mensaje : ''}`, error: true };
+  if (m.cola) return { icono: 'espera', texto: 'Pendiente' };
+  return m.leido ? { icono: 'leido', texto: 'Leído' } : { icono: 'aceptar', texto: 'Enviado' };
+}
+
 function Burbuja({ mensaje: m, propio, contraparte }) {
-  let estado = '';
-  if (propio) {
-    if (m.cola === 'CON_ERROR') estado = ` · ⚠ No se envió: ${m.error ? m.error.mensaje : ''}`;
-    else if (m.cola) estado = ' · ⏳ Pendiente';
-    else estado = m.leido ? ' · ✓✓ Leído' : ' · ✓ Enviado';
-  }
+  const estado = propio ? estadoEntrega(m) : null;
+  const color = estado && estado.error ? colores.errorTexto : colores.textoSecundario;
   return (
     <View
       style={[styles.burbuja, propio ? styles.propia : styles.ajena]}
-      accessibilityLabel={`${propio ? 'Usted' : contraparte}, ${hora(m.fecha)}: ${m.contenido}${estado}`}
+      accessibilityLabel={`${propio ? 'Usted' : contraparte}, ${hora(m.fecha)}: ${m.contenido}${estado ? ` · ${estado.texto}` : ''}`}
       testID={propio ? 'mensaje-propio' : 'mensaje-ajeno'}
     >
       <Text style={styles.burbujaTexto}>{m.contenido}</Text>
-      <Text style={styles.burbujaPie}>{hora(m.fecha)}{estado}</Text>
+      <View style={styles.burbujaPie}>
+        <Text style={styles.burbujaHora}>{hora(m.fecha)}</Text>
+        {estado ? <Icono nombre={estado.icono} tamano={tamanoIcono.s} color={color} /> : null}
+        {estado ? <Text style={[styles.burbujaHora, estado.error && styles.burbujaError]}>{estado.texto}</Text> : null}
+      </View>
     </View>
   );
 }
@@ -207,25 +219,45 @@ const styles = StyleSheet.create({
   centro: { flex: 1, justifyContent: 'center', backgroundColor: colores.fondo },
   franja: { paddingHorizontal: espacio.m, paddingTop: espacio.s },
   lista: { flex: 1 },
-  listaContenido: { padding: espacio.m, gap: espacio.s },
-  privacidad: { fontSize: texto.pequeno, color: colores.textoSecundario, textAlign: 'center', marginBottom: espacio.s },
-  vacio: { fontSize: texto.base, color: colores.textoSecundario, textAlign: 'center', marginTop: espacio.l },
-  burbuja: { maxWidth: '82%', borderRadius: 16, paddingHorizontal: espacio.m, paddingVertical: espacio.s },
-  propia: { alignSelf: 'flex-end', backgroundColor: colores.enLinea, borderBottomRightRadius: 4 },
-  ajena: { alignSelf: 'flex-start', backgroundColor: colores.fondo, borderWidth: 1, borderColor: colores.borde, borderBottomLeftRadius: 4 },
-  burbujaTexto: { fontSize: texto.base, color: colores.texto },
-  burbujaPie: { fontSize: 12, color: colores.textoSecundario, marginTop: 2, textAlign: 'right' },
-  redactar: { flexDirection: 'row', alignItems: 'flex-end', gap: espacio.s, padding: espacio.s, backgroundColor: colores.fondo, borderTopWidth: 1, borderTopColor: colores.borde },
+  listaContenido: { padding: espacio.m, gap: espacio.s, width: '100%', maxWidth: medida.contenidoMax, alignSelf: 'center' },
+  privacidad: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio.xs, alignSelf: 'center',
+    backgroundColor: colores.fondo, borderRadius: radio.pastilla, paddingHorizontal: espacio.m, paddingVertical: espacio.xs,
+    marginBottom: espacio.s, maxWidth: '100%',
+  },
+  privacidadTexto: { ...tipo.pequeno, flexShrink: 1, textAlign: 'center' },
+  vacio: { ...tipo.cuerpo, color: colores.textoSecundario, textAlign: 'center', marginTop: espacio.l },
+  // Burbujas: esquinas de tarjeta, con la esquina de origen recortada a la de la tablilla (de quién viene el mensaje).
+  burbuja: { maxWidth: '82%', borderRadius: radio.tarjeta, paddingHorizontal: espacio.m, paddingVertical: espacio.s },
+  propia: { alignSelf: 'flex-end', backgroundColor: colores.primarioClaro, borderBottomRightRadius: radio.tablilla },
+  ajena: {
+    alignSelf: 'flex-start', backgroundColor: colores.fondo, borderWidth: grosor.fino, borderColor: colores.divisor,
+    borderBottomLeftRadius: radio.tablilla,
+  },
+  burbujaTexto: { ...tipo.cuerpo },
+  burbujaPie: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espacio.xs, marginTop: espacio.xxs },
+  burbujaHora: { ...tipo.pequeno },
+  burbujaError: { color: colores.errorTexto },
+  redactar: {
+    flexDirection: 'row', alignItems: 'flex-end', gap: espacio.s, padding: espacio.s, backgroundColor: colores.fondo,
+    borderTopWidth: grosor.fino, borderTopColor: colores.divisor, ...elevacion.barra,
+  },
   campoCaja: { flex: 1, minWidth: 0 },
   campo: {
-    minHeight: toque.boton, maxHeight: 140, borderWidth: 2, borderColor: colores.borde, borderRadius: 12,
-    paddingHorizontal: espacio.m, paddingVertical: espacio.s, fontSize: texto.base, color: colores.texto,
+    ...tipo.cuerpo, minHeight: toque.boton, maxHeight: medida.entradaChatMax, borderWidth: grosor.control, borderColor: colores.borde,
+    borderRadius: radio.control, paddingHorizontal: espacio.m, paddingVertical: espacio.s, backgroundColor: colores.fondo,
   },
-  contador: { fontSize: 12, color: colores.textoSecundario, marginTop: 2 },
-  contadorError: { color: colores.error, fontWeight: '700' },
-  enviar: { width: toque.boton, height: toque.boton, borderRadius: 28, backgroundColor: colores.primario, alignItems: 'center', justifyContent: 'center' },
-  enviarInactivo: { backgroundColor: '#BDBDBD' },
-  enviarTexto: { color: '#FFFFFF', fontSize: 24, fontWeight: '800' },
-  cerrado: { padding: espacio.m, backgroundColor: colores.fondo, borderTopWidth: 1, borderTopColor: colores.borde },
-  cerradoTexto: { fontSize: texto.base, color: colores.textoSecundario, textAlign: 'center' },
+  contador: { ...tipo.pequeno, marginTop: espacio.xxs },
+  contadorError: { ...tipo.pequenoFuerte, color: colores.error },
+  enviar: {
+    width: toque.boton, height: toque.boton, borderRadius: radio.pastilla, backgroundColor: colores.primario,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  enviarInactivo: { backgroundColor: colores.deshabilitado },
+  presionado: { opacity: movimiento.opacidadPresionado },
+  cerrado: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio.s, padding: espacio.m,
+    backgroundColor: colores.fondo, borderTopWidth: grosor.fino, borderTopColor: colores.divisor,
+  },
+  cerradoTexto: { ...tipo.cuerpo, color: colores.textoSecundario, textAlign: 'center', flexShrink: 1 },
 });

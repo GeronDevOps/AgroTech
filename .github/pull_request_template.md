@@ -1,7 +1,3 @@
-## Tarjeta
-
-AGRO-
-
 ## Qué cambia
 
 -
@@ -10,15 +6,14 @@ AGRO-
 
 1.
 
-## Criterio de aceptación / caso de prueba
+## Criterios de aceptación o casos de prueba
 
-- CA-
-- CP-
+-
 
 ## Lista de verificación
 
-- [ ] La rama sigue el formato `feature/AGRO-<n>-descripcion`
-- [ ] Los commits siguen el formato `AGRO-<n>: …`
-- [ ] Agregué o actualicé pruebas (Jest)
+- [ ] La integración continua está en verde
+- [ ] Agregué o actualicé pruebas
 - [ ] Si cambia la base de datos, agregué una migración nueva (no edité una existente)
 - [ ] Probé el comportamiento sin conexión, si aplica
+- [ ] No incluye secretos, llaves, `.env` ni datos personales

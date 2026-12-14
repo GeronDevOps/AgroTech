@@ -2,7 +2,7 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const {
-  test, expect, entrar, red, emular3G, tarjetasVisibles,
+  test, expect, entrar, entrarYSincronizar, red, emular3G, tarjetasVisibles,
 } = require('./ayudas');
 const {
   auth, json, crearCuenta, publicar, percentil, CONTRASENA,
@@ -45,9 +45,8 @@ test('CP-01 (UI): registrarse como consumidor abre la sesión en el catálogo', 
 test('CP-04: publicar en modo avión queda «Pendiente» y se publica solo al volver la red', { tag: '@CP-04' }, async ({ page, api }) => {
   const rosa = await crearCuenta(api, { rol: 'PRODUCTOR', nombres: 'Rosa' });
   const nombre = `Tomate e2e ${crypto.randomBytes(3).toString('hex')}`;
-  await entrar(page, rosa.correo);
+  await entrarYSincronizar(page, rosa.correo); // primera sincronización (copia local)
   await expect(page.getByText('Hola, Rosa')).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(2000); // primera sincronización (copia local)
 
   await red(page, false);
   await page.getByRole('button', { name: 'Publicar producto' }).click();

@@ -46,6 +46,8 @@ function conTraza(ctx, traza) {
 }
 
 const test = base.test.extend({
+  // Playwright exige desestructuración en el primer parámetro de una fixture, aunque no use ninguna.
+  // eslint-disable-next-line no-empty-pattern
   traza: async ({}, use) => { await use([]); },
   request: async ({ request, traza }, use, info) => {
     await use(conTraza(request, traza));

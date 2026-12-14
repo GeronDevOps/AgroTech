@@ -57,13 +57,26 @@ describe('RF-16a · Aviso push de nuevo pedido al productor (AGRO-20)', () => {
     await post(rosa.token, '/dispositivos', { token: TOKEN_ROSA });
     const pedido = await pedir();
     await hasta(async () => enviados.length === 1);
+    // O-1 (AT-05-002): el texto que muestra el sistema operativo no lleva datos personales (nombres, productos, montos);
+    // el detalle queda en la bandeja de la app, que exige sesión. El aviso lleva su destinatario para que la app lo
+    // descarte si la sesión del teléfono es de otra cuenta.
     expect(enviados[0]).toEqual({
       token: TOKEN_ROSA,
       titulo: '🧺 Nuevo pedido',
-      cuerpo: 'Andres P. pidió Papa pastusa · $ 170.000. Ábralo para aceptarlo.',
-      datos: { idPedido: pedido.id, tipo: 'PEDIDO_NUEVO' },
+      cuerpo: 'Tiene un pedido nuevo. Ábralo para aceptarlo.',
+      datos: { idPedido: pedido.id, tipo: 'PEDIDO_NUEVO', idDestinatario: rosa.id },
     });
     await hasta(async () => (await notificaciones())[0]?.estado_envio === 'ENVIADA');
+    const bandeja = (await require('supertest')(app).get('/api/v1/notificaciones').set('Authorization', `Bearer ${rosa.token}`)).body;
+    expect(bandeja.notificaciones[0].cuerpo).toBe('Andres P. pidió Papa pastusa · $ 170.000. Ábralo para aceptarlo.');
+  });
+
+  test('O-1: ningún aviso push lleva nombres, productos, montos ni texto libre', async () => {
+    await post(rosa.token, '/dispositivos', { token: TOKEN_ROSA });
+    await pedir();
+    await hasta(async () => enviados.length === 1);
+    const texto = JSON.stringify(enviados);
+    for (const dato of ['Andres', 'Papa pastusa', '170.000', '3205550000']) expect(texto).not.toContain(dato);
   });
 
   test('CU-16 A1: sin teléfono registrado queda SIN_DISPOSITIVO (el aviso llega dentro de la app)', async () => {

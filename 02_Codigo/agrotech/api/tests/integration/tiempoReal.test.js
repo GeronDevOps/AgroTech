@@ -103,6 +103,64 @@ describe('Servidor WebSocket (tiempo real · Entrega 3)', () => {
     await hasta(async () => de(a, 'pedido_nuevo').length === 1 && de(b, 'pedido_nuevo').length === 1);
   });
 
+  test('SEG-01: un token de una sesión cerrada no puede conectarse', async () => {
+    await pool.query('UPDATE usuario SET version_sesion = version_sesion + 1 WHERE id_usuario = $1', [rosa.id]);
+    const ws = await conectar(null, { autenticar: false });
+    ws.send(JSON.stringify({ tipo: 'autenticar', token: rosa.token }));
+    expect(await ws.cierre).toBe(CIERRE.TOKEN_INVALIDO);
+    expect(de(ws, 'listo')).toEqual([]);
+  });
+
+  test('SEG-01: la revalidación cierra la conexión abierta cuando la sesión se cierra o la cuenta se suspende', async () => {
+    const [wsRosa, wsAndres] = await Promise.all([conectar(rosa.token), conectar(andres.token)]);
+    await pool.query('UPDATE usuario SET version_sesion = version_sesion + 1 WHERE id_usuario = $1', [rosa.id]);
+    await pool.query("UPDATE usuario SET estado = 'SUSPENDIDA' WHERE id_usuario = $1", [andres.id]);
+    await tiempoReal.revalidar();
+    expect(await wsRosa.cierre).toBe(CIERRE.TOKEN_INVALIDO);
+    expect(await wsAndres.cierre).toBe(CIERRE.TOKEN_INVALIDO);
+  });
+
+  test('SEG-01: la revalidación no toca una sesión vigente', async () => {
+    const ws = await conectar(maria.token);
+    await tiempoReal.revalidar();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+  });
+
+  test('SEG-03: un usuario no puede abrir más de 5 conexiones a la vez', async () => {
+    await hasta(async () => tiempoReal.conectados() === 0); // cierres de las pruebas anteriores
+    await Promise.all(Array.from({ length: 5 }, () => conectar(rosa.token)));
+    const sexta = await conectar(null, { autenticar: false });
+    sexta.send(JSON.stringify({ tipo: 'autenticar', token: rosa.token }));
+    expect(await sexta.cierre).toBe(CIERRE.DEMASIADAS_CONEXIONES);
+  });
+
+  test('AT-05-002: quien envía la autenticación a tiempo no se desconecta aunque la base tarde en confirmar la sesión', async () => {
+    // Base lenta (carga, red): la comprobación de vigencia tarda más que el plazo de autenticación (300 ms).
+    const servidorLento = http.createServer();
+    const { tokens, eventos } = app.locals.servicios;
+    const lentos = { ...tokens, vigencia: async (u) => { await new Promise((r) => setTimeout(r, 600)); return tokens.vigencia(u); } };
+    const trLento = createServidorTiempoReal({ server: servidorLento, pool, tokens: lentos, eventos, plazoAutenticacionMs: 300 });
+    await new Promise((r) => servidorLento.listen(0, r));
+    try {
+      const ws = new WebSocket(`ws://127.0.0.1:${servidorLento.address().port}/ws`);
+      abiertos.push(ws);
+      const recibidos = [];
+      const cierre = new Promise((resolve) => ws.on('close', (codigo) => resolve(codigo)));
+      ws.on('message', (d) => recibidos.push(JSON.parse(d.toString())));
+      await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+      ws.send(JSON.stringify({ tipo: 'autenticar', token: rosa.token }));
+      const resultado = await Promise.race([
+        hasta(async () => recibidos.some((m) => m.tipo === 'listo')).then(() => 'listo'),
+        cierre.then((codigo) => `cerrada ${codigo}`),
+      ]);
+      expect(resultado).toBe('listo');
+    } finally {
+      await trLento.cerrar();
+      await new Promise((r) => servidorLento.close(r));
+    }
+  });
+
   test('RNF-04: sin autenticarse a tiempo o con token inválido se cierra la conexión', async () => {
     const callado = await conectar(null, { autenticar: false });
     expect(await callado.cierre).toBe(CIERRE.SIN_AUTENTICAR);

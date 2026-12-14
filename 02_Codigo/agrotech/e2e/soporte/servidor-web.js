@@ -14,9 +14,11 @@ const TIPOS = {
 };
 
 http.createServer((req, res) => {
-  const ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let ruta;
+  try { ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
   let archivo = path.join(RAIZ, ruta);
-  if (!archivo.startsWith(RAIZ)) { res.writeHead(403).end(); return; }
+  // Dentro de app/dist y no en una carpeta hermana que empiece igual (p. ej. app/dist-otra): se exige el separador.
+  if (archivo !== RAIZ && !archivo.startsWith(RAIZ + path.sep)) { res.writeHead(403).end(); return; }
   if (!fs.existsSync(archivo) || fs.statSync(archivo).isDirectory()) archivo = path.join(RAIZ, 'index.html');
   res.writeHead(200, {
     'Content-Type': TIPOS[path.extname(archivo)] || 'application/octet-stream',
@@ -24,4 +26,4 @@ http.createServer((req, res) => {
     'Cross-Origin-Embedder-Policy': 'credentialless',
   });
   fs.createReadStream(archivo).pipe(res);
-}).listen(PUERTO, () => console.log(`[web] app en http://localhost:${PUERTO}`));
+}).listen(PUERTO, '127.0.0.1', () => console.log(`[web] app en http://127.0.0.1:${PUERTO}`));

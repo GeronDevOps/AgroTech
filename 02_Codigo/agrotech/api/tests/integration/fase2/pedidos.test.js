@@ -76,6 +76,10 @@ describe('CU-14 · Cancelar un pedido (RF-14 · AGRO-26)', () => {
     const p = await e.pedido(andres.token, papa.id, 1);
     expect((await e.post(andres.token, `/pedidos/${p.id}/cancelar`, {})).status).toBe(400);
     expect((await e.post(intruso.token, `/pedidos/${p.id}/cancelar`, { motivo: 'Porque sí' })).status).toBe(404);
+    // IDOR (AT-05-002): tampoco un productor que no es parte del pedido.
+    const otroProductor = await e.cuenta('Luis', 'PRODUCTOR', '3115551234');
+    expect((await e.post(otroProductor.token, `/pedidos/${p.id}/cancelar`, { motivo: 'Porque sí' })).status).toBe(404);
+    expect((await e.get(andres.token, `/pedidos/${p.id}`)).body.pedido.estado).toBe('PENDIENTE');
     await e.post(andres.token, `/pedidos/${p.id}/cancelar`, { motivo: 'Me equivoqué' });
     expect((await e.post(andres.token, `/pedidos/${p.id}/cancelar`, { motivo: 'Otra vez' })).body.error.codigo).toBe('YA_CANCELADO');
   });

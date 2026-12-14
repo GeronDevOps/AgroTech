@@ -1,9 +1,11 @@
 import { Stack } from 'expo-router';
 import { opcionesEncabezado } from '../../componentes/encabezado';
 import { CarritoProvider } from '../../carrito/CarritoContext';
+import { useRetornoPagoEnFrio } from '../../pagos/useRetornoPagoEnFrio';
 
 /** El carrito vive mientras dura la sesión del consumidor (se comparte entre catálogo, detalle y carrito). */
 export default function ConsumidorLayout() {
+  useRetornoPagoEnFrio();
   return (
     <CarritoProvider>
       <Stack screenOptions={opcionesEncabezado}>
@@ -21,6 +23,7 @@ export default function ConsumidorLayout() {
         <Stack.Screen name="reportar" options={{ title: 'Reportar' }} />
         <Stack.Screen name="reportes" options={{ title: 'Mis reportes' }} />
         <Stack.Screen name="productor/[id]" options={{ title: 'Opiniones' }} />
+        <Stack.Screen name="pago" options={{ title: 'Pago' }} />
       </Stack>
     </CarritoProvider>
   );

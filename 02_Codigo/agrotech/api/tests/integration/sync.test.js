@@ -17,19 +17,31 @@ const push = (token, operaciones) => post(token, '/sync/push', { operaciones });
 const editar = (idEntidad, datos, idOperacion = uuid()) => ({ idOperacion, tipo: 'PRODUCTO.EDITAR', idEntidad, datos, creadoEn: new Date().toISOString() });
 const fila = async (id) => (await pool.query('SELECT precio, stock, estado, version FROM producto WHERE id_producto = $1', [id])).rows[0];
 
-/** Ejecuta SQL sin disparadores (para fijar actualizado_en en el pasado). */
+/**
+ * Ejecuta SQL sin los disparadores de usuario de producto y pedido (para fijar actualizado_en en el pasado).
+ * SEG-19: `session_replication_role` exige superusuario; DISABLE TRIGGER USER solo exige ser dueño de la tabla
+ * (el rol de pruebas, que aplica las migraciones). Es transaccional: si algo falla, el ROLLBACK los reactiva.
+ */
 async function sinDisparadores(sql, params) {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
-    await c.query("SET LOCAL session_replication_role = 'replica'");
+    await c.query('ALTER TABLE producto DISABLE TRIGGER USER');
+    await c.query('ALTER TABLE pedido DISABLE TRIGGER USER');
     await c.query(sql, params);
+    await c.query('ALTER TABLE pedido ENABLE TRIGGER USER');
+    await c.query('ALTER TABLE producto ENABLE TRIGGER USER');
     await c.query('COMMIT');
+  } catch (err) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw err;
   } finally {
     c.release();
   }
 }
-const envejecer = () => sinDisparadores("UPDATE producto SET actualizado_en = now() - interval '1 day'; UPDATE pedido SET actualizado_en = now() - interval '1 day'");
+const envejecer = () => sinDisparadores(`UPDATE producto SET actualizado_en = now() - interval '1 day';
+  UPDATE pedido SET actualizado_en = now() - interval '1 day';
+  UPDATE usuario SET estado_cambiado_en = now() - interval '1 day'`);
 
 let rosa; let luis; let andres; let papa; let cebolla;
 
@@ -172,6 +184,31 @@ describe('GET /api/v1/sync/pull (CU-17 paso 4)', () => {
     expect(res.body.productos.map((p) => [p.id, p.precio])).toEqual([[papa.id, 88000]]);
     expect(res.body.retirados).toEqual([cebolla.id]);
     expect(res.body.pedidos.map((p) => [p.id, p.estado])).toEqual([[pedido.id, 'ACEPTADO']]);
+  });
+
+  test('R-09: suspender al productor retira sus productos y reactivarlo los repone, sin cambios en los productos', async () => {
+    await envejecer();
+    const desde = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const versionAntes = (await fila(cebolla.id)).version;
+
+    await pool.query("UPDATE usuario SET estado = 'SUSPENDIDA' WHERE id_usuario = $1", [luis.id]);
+    let res = await get(andres.token, `/sync/pull?desde=${desde}`);
+    expect(res.body.retirados).toEqual([cebolla.id]);
+    expect(res.body.productos).toEqual([]);
+
+    await pool.query("UPDATE usuario SET estado = 'ACTIVA' WHERE id_usuario = $1", [luis.id]);
+    res = await get(andres.token, `/sync/pull?desde=${desde}`);
+    expect(res.body.productos.map((p) => p.id)).toEqual([cebolla.id]);
+    expect(res.body.retirados).toEqual([]);
+    expect((await fila(cebolla.id)).version).toBe(versionAntes); // no se tocaron los productos (sin conflictos de versión)
+  });
+
+  test('R-09: un cambio de perfil del productor no reenvía su catálogo', async () => {
+    await envejecer();
+    const desde = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    await pool.query("UPDATE usuario SET nombres = 'Luis Alberto' WHERE id_usuario = $1", [luis.id]);
+    const res = await get(andres.token, `/sync/pull?desde=${desde}`);
+    expect(res.body).toMatchObject({ productos: [], retirados: [] });
   });
 
   test('el solapamiento de 2 minutos recupera cambios confirmados justo antes de la marca', async () => {

@@ -38,10 +38,10 @@ export function alRechazarSesion(callback) {
   alRechazar = callback;
 }
 
-export async function solicitar(ruta, { metodo = 'GET', cuerpo, cabeceras = {}, tiempoEspera = TIEMPO_ESPERA_MS } = {}) {
+export async function solicitar(ruta, { metodo = 'GET', cuerpo, cabeceras = {}, tiempoEspera = TIEMPO_ESPERA_MS, sinSesion = false } = {}) {
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), tiempoEspera);
-  const tokenEnviado = tokenActual;
+  const tokenEnviado = sinSesion ? null : tokenActual;
   const esFormulario = typeof FormData !== 'undefined' && cuerpo instanceof FormData;
   let respuesta;
   try {
@@ -123,7 +123,7 @@ export const api = {
   // Panel de administración (AGRO-29 · CU-18)
   admin: {
     resumen: () => solicitar('/admin/resumen'),
-    reportes: (estado = 'abiertos') => solicitar(`/admin/reportes${consulta({ estado })}`),
+    reportes: (estado = 'abiertos', pagina = 1) => solicitar(`/admin/reportes${consulta({ estado, pagina: pagina > 1 ? pagina : undefined })}`),
     reporte: (id) => solicitar(`/admin/reportes/${id}`),
     resolver: (id, decision) => solicitar(`/admin/reportes/${id}/resolver`, { metodo: 'POST', cuerpo: decision }),
     usuarios: (filtros) => solicitar(`/admin/usuarios${consulta(filtros)}`),
@@ -132,7 +132,7 @@ export const api = {
     suspender: (id, motivo, confirmar) => solicitar(`/admin/usuarios/${id}/suspender`, { metodo: 'POST', cuerpo: { motivo, confirmar } }),
     reactivar: (id) => solicitar(`/admin/usuarios/${id}/reactivar`, { metodo: 'POST' }),
     supresiones: () => solicitar('/admin/supresiones'),
-    bitacora: (limite = 100) => solicitar(`/admin/bitacora${consulta({ limite })}`),
+    bitacora: (pagina = 1, limite = 50) => solicitar(`/admin/bitacora${consulta({ limite, pagina: pagina > 1 ? pagina : undefined })}`),
   },
 
   // Productos (AGRO-6, AGRO-7, AGRO-18)
@@ -150,6 +150,10 @@ export const api = {
   cambiarEstadoPedido: (id, cuerpo) => solicitar(`/pedidos/${id}/estado`, { metodo: 'PATCH', cuerpo }),
   iniciarPago: (id) => solicitar(`/pedidos/${id}/pago`, { metodo: 'POST' }),
   cambiarAContraEntrega: (id) => solicitar(`/pedidos/${id}/pago`, { metodo: 'PATCH', cuerpo: { metodoPago: 'CONTRA_ENTREGA' } }),
+  // AT-05-001: consulta activa del estado en Wompi (el backend comprueba referencia, monto y moneda).
+  verificarPago: (id, idTransaccion) => solicitar(`/pagos/pedidos/${id}/verificar`, {
+    metodo: 'POST', cuerpo: idTransaccion ? { idTransaccion } : {}, tiempoEspera: 15000,
+  }),
   // Chat, calificaciones, ventas y dispositivos (AGRO-11, 12, 13, 20)
   mensajes: (idPedido, despuesDe) => solicitar(`/pedidos/${idPedido}/mensajes${consulta({ despuesDe })}`),
   enviarMensaje: (idPedido, mensaje) => solicitar(`/pedidos/${idPedido}/mensajes`, { metodo: 'POST', cuerpo: mensaje }),
@@ -160,6 +164,8 @@ export const api = {
   ventas: (params) => solicitar(`/ventas${consulta(params)}`),
   registrarDispositivo: (token) => solicitar('/dispositivos', { metodo: 'POST', cuerpo: { token, plataforma: 'ANDROID' } }),
   borrarDispositivo: (token) => solicitar(`/dispositivos/${encodeURIComponent(token)}`, { metodo: 'DELETE', tiempoEspera: 4000 }),
+  // O-1: baja diferida tras cerrar sesión sin señal; nunca con el JWT de la cuenta que esté abierta en ese momento.
+  bajaDispositivo: (token) => solicitar('/dispositivos/baja', { metodo: 'POST', cuerpo: { token }, tiempoEspera: 8000, sinSesion: true }),
   // Sincronización sin conexión (AGRO-10)
   syncPush: (operaciones) => solicitar('/sync/push', { metodo: 'POST', cuerpo: { operaciones }, tiempoEspera: 30000 }),
   syncPull: (params = {}) => solicitar(`/sync/pull${consulta(params)}`, { tiempoEspera: 30000 }),

@@ -23,7 +23,7 @@ function direccionesLan() {
 /**
  * Al arrancar: comprueba la base de datos y aplica las migraciones pendientes.
  * Sin esto, una base de datos de una versión anterior (p. ej. sin la 006) hace fallar el inicio de sesión.
- * AUTO_MIGRAR=false lo desactiva (producción migra en el despliegue, RUNBOOK).
+ * R-03: activo por defecto fuera de producción; en producción solo con AUTO_MIGRAR=true (migra en el despliegue, RUNBOOK).
  */
 async function prepararBaseDeDatos() {
   try {
@@ -38,7 +38,7 @@ async function prepararBaseDeDatos() {
   try {
     const faltan = await pendientes();
     if (!faltan.length) return console.log('[db] conectada y al día');
-    if (process.env.AUTO_MIGRAR === 'false') {
+    if (!config.autoMigrar) {
       return console.error(`[db] Faltan migraciones (${faltan.join(', ')}). Ejecute: npm run migrate`);
     }
     await migrate({ log: (m) => console.log(m) });
@@ -47,9 +47,9 @@ async function prepararBaseDeDatos() {
   }
 }
 
-server.listen(config.port, () => {
-  console.log(`[api] AgroTech escuchando en http://localhost:${config.port}/api/v1 (${config.env})`);
-  for (const ip of direccionesLan()) console.log(`[api] desde el teléfono (misma red Wi-Fi): http://${ip}:${config.port}`);
+server.listen(config.port, config.host, () => {
+  console.log(`[api] AgroTech escuchando en http://${config.host || 'localhost'}:${config.port}/api/v1 (${config.env})`);
+  if (!config.host) for (const ip of direccionesLan()) console.log(`[api] desde el teléfono (misma red Wi-Fi): http://${ip}:${config.port}`);
   prepararBaseDeDatos();
 });
 

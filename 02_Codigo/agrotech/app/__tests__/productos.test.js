@@ -153,9 +153,14 @@ describe('CU-03 · Catálogo con filtros (AGRO-7)', () => {
     });
     await fireEvent.press(await screen.findByLabelText(/^Papa pastusa, \$ 85\.000 por bulto/));
     await waitFor(() => expect(app.getPathname()).toBe('/consumidor/producto/p-papa'));
-    expect(await screen.findByText('★ 4,5 (2)')).toBeTruthy();
-    expect(screen.getByText('Rosa P. ✓ verificado')).toBeTruthy();
+    // AT-07-001: estrella vectorial con texto; nombre y sello de verificado por separado (icono y palabra).
+    expect(await screen.findByText('4,5 de 5 (2)')).toBeTruthy();
+    expect(screen.getByLabelText('Calificación 4,5 de 5, 2 opiniones')).toBeTruthy();
+    expect(screen.getByText('Rosa P.')).toBeTruthy();
+    expect(screen.getByText('Productor verificado')).toBeTruthy();
     expect(screen.getByTestId('aviso-agotado')).toBeTruthy();
+    // Agotado: no hay barra de compra.
+    expect(screen.queryByRole('button', { name: 'Agregar al carrito' })).toBeNull();
   });
 
   test('A2: sin señal y sin copia en el teléfono lo informa en lugar de quedarse en blanco', async () => {

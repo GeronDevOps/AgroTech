@@ -1,6 +1,8 @@
 'use strict';
 
 const path = require('node:path');
+const { validarCorreo, autoMigrar, limitesDesdeEntorno, validarWompi } = require('./politicas');
+const { urlApiPorAmbiente } = require('../modules/pagos/wompi');
 
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
 
@@ -32,10 +34,15 @@ function unoDe(name, value, permitidos) {
   return value;
 }
 
+const WOMPI_AMBIENTE = unoDe('WOMPI_AMBIENTE', process.env.WOMPI_AMBIENTE || 'test', ['test', 'prod']);
+
 const config = Object.freeze({
   env: NODE_ENV,
   isTest,
   port: toInt('PORT', process.env.PORT, 3000),
+  // Interfaz de escucha. Sin valor, todas (el teléfono de desarrollo entra por la Wi-Fi; en AWS, el balanceador).
+  // Las pruebas de sistema usan 127.0.0.1: su secreto JWT es público y no deben quedar a la vista de la red local.
+  host: process.env.HOST || undefined,
   databaseUrl: isTest
     ? required('DATABASE_URL_TEST', process.env.DATABASE_URL_TEST)
     : required('DATABASE_URL', process.env.DATABASE_URL),
@@ -72,10 +79,19 @@ const config = Object.freeze({
     llavePublica: process.env.WOMPI_LLAVE_PUBLICA || (isTest ? 'pub_test_agrotech_pruebas' : ''),
     secretoIntegridad: process.env.WOMPI_SECRETO_INTEGRIDAD || (isTest ? 'test_integrity_agrotech_pruebas' : ''),
     secretoEventos: process.env.WOMPI_SECRETO_EVENTOS || (isTest ? 'test_events_agrotech_pruebas' : ''),
-    ambiente: process.env.WOMPI_AMBIENTE || 'test',                 // "test" = sandbox, "prod" = producción
+    ambiente: WOMPI_AMBIENTE,                                         // "test" = sandbox, "prod" = producción
     urlCheckout: process.env.WOMPI_URL_CHECKOUT || 'https://checkout.wompi.co/p/',
     urlRetorno: process.env.WOMPI_URL_RETORNO || '',                 // p. ej. https://api.agrotech.co/api/v1/pagos/retorno
-    retornoApp: process.env.WOMPI_RETORNO_APP || 'agrotech://pago',  // a dónde redirige /pagos/retorno
+    // A dónde redirige /pagos/retorno: la ruta de la app src/app/consumidor/pago.js (AT-05-001).
+    retornoApp: process.env.WOMPI_RETORNO_APP || 'agrotech://consumidor/pago',
+    // Pausa mínima entre consultas activas a Wompi del mismo pedido (AT-05-001).
+    segundosEntreConsultas: Number(process.env.WOMPI_SEGUNDOS_ENTRE_CONSULTAS || 10),
+    // AT-05-001: consulta activa (GET /transactions/{id}) con la llave privada, solo desde el backend. Vacía = sin consulta.
+    llavePrivada: process.env.WOMPI_LLAVE_PRIVADA || '',
+    urlApi: process.env.WOMPI_URL_API || urlApiPorAmbiente(WOMPI_AMBIENTE),
+    // Vigencia del checkout (expiration-time) y tolerancia de antigüedad de los eventos (Wompi reintenta hasta 24 h).
+    minutosVigencia: toInt('WOMPI_MINUTOS_VIGENCIA', process.env.WOMPI_MINUTOS_VIGENCIA, 30),
+    toleranciaEventoSeg: toInt('WOMPI_TOLERANCIA_EVENTO_SEG', process.env.WOMPI_TOLERANCIA_EVENTO_SEG, 26 * 3600),
   }),
   // CU-08, CU-18, CU-20: correo saliente. "memoria" en pruebas automáticas; "consola" en desarrollo.
   correo: Object.freeze({
@@ -92,6 +108,15 @@ const config = Object.freeze({
   migrationsDir: process.env.MIGRATIONS_DIR
     ? path.resolve(process.env.MIGRATIONS_DIR)
     : path.resolve(__dirname, '../../../db/migrations'),
+  // R-03: migraciones al arrancar (por defecto, no en producción).
+  autoMigrar: autoMigrar({ entorno: NODE_ENV, valor: process.env.AUTO_MIGRAR }),
+  // SEG-03: límites de peticiones por IP; null = desactivados (pruebas automáticas).
+  limites: limitesDesdeEntorno({ entorno: NODE_ENV, variables: process.env }),
 });
+
+// SEG-07: en producción el arranque falla si el correo no puede salir.
+validarCorreo({ entorno: NODE_ENV, driver: config.correo.driver, smtpUrl: config.correo.smtpUrl });
+// AT-05-002: en producción los pagos en línea necesitan su configuración completa y del mismo ambiente.
+validarWompi({ entorno: NODE_ENV, wompi: config.wompi });
 
 module.exports = config;

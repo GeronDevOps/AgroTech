@@ -39,7 +39,12 @@
         }
       ],
       "expo-web-browser",
-      "expo-sqlite",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
       [
         "expo-notifications",
         {

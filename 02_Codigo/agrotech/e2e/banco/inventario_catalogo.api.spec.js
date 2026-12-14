@@ -68,7 +68,7 @@ bp('BP-030', async ({ request }) => {
   const luis = await crearCuenta(request, { rol: 'PRODUCTOR', municipio: 'Ocaña' });
   const rosa = await crearCuenta(request, { rol: 'PRODUCTOR', municipio: 'Pamplona' });
   await publicar(request, luis.token, { nombre: `Cebolla ${m}`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Ocaña' }, 'cebolla');
-  await publicar(request, rosa.token, { nombre: `Mora ${m}`, categoria: 'FRUTAS', unidad: 'kg', municipio: 'Pamplona' }, 'platano');
+  await publicar(request, rosa.token, { nombre: `Mora ${m}`, categoria: 'FRUTAS', unidad: 'kg', municipio: 'Pamplona' }, 'mora');
   const andres = await crearCuenta(request);
   const nombres = async (q) => (await json(await catalogo(request, andres.token, { q: m, ...q }))).productos.map((p) => p.nombre);
   expect(await nombres({ municipio: 'Ocaña' })).toEqual([`Cebolla ${m}`]);
@@ -181,7 +181,7 @@ bp('BP-040', async ({ request }) => {
 bp('BP-041', async ({ request }) => {
   const m = marca();
   const rosa = await crearCuenta(request, { rol: 'PRODUCTOR' });
-  for (const precio of [3000, 9000, 6000]) await publicar(request, rosa.token, { nombre: `Mora ${m} ${precio}`, categoria: 'FRUTAS', unidad: 'kg', precio }, 'platano');
+  for (const precio of [3000, 9000, 6000]) await publicar(request, rosa.token, { nombre: `Mora ${m} ${precio}`, categoria: 'FRUTAS', unidad: 'kg', precio }, 'mora');
   await publicar(request, rosa.token, { nombre: `Papa ${m}`, precio: 99000 });
   const andres = await crearCuenta(request);
   const r = await json(await catalogo(request, andres.token, { q: m, orden: 'precio_desc', categoria: 'FRUTAS' }));
@@ -206,8 +206,8 @@ bp('BP-044', async ({ request }) => {
   const m = marca();
   const ocana = await crearCuenta(request, { rol: 'PRODUCTOR', municipio: 'Ocaña' });
   const pamplona = await crearCuenta(request, { rol: 'PRODUCTOR', municipio: 'Pamplona' });
-  await publicar(request, pamplona.token, { nombre: `Tomate ${m} P`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Pamplona' }, 'cebolla');
-  await publicar(request, ocana.token, { nombre: `Tomate ${m} O`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Ocaña' }, 'cebolla');
+  await publicar(request, pamplona.token, { nombre: `Tomate ${m} P`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Pamplona' }, 'tomate');
+  await publicar(request, ocana.token, { nombre: `Tomate ${m} O`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Ocaña' }, 'tomate');
   const andres = await crearCuenta(request);
   const r = await json(await catalogo(request, andres.token, { q: `tomate ${m}`, orden: 'cercania', lat: 8.24, lon: -73.35 }));
   expect(r.ubicacion.origen).toBe('TELEFONO');

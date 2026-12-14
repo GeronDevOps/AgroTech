@@ -3,17 +3,21 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'rea
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AvisoSinSenal } from './AvisoSinSenal';
 import { Aviso } from './Aviso';
+import { EstadoVacio } from './EstadoVacio';
 import { ESTADOS_PEDIDO } from './EstadoPedido';
+import { Icono } from './Icono';
 import { fechaCorta } from './TarjetaPedido';
 import { api } from '../api/cliente';
 import { guardarMeta, leerMeta } from '../local/baseLocal';
 import { useTiempoReal } from '../tiempoReal/TiempoRealContext';
 import { useSesion } from '../sesion/SesionContext';
 import { mensajeDeError } from '../validacion/cuenta';
-import { colores, espacio, texto } from '../tema/tema';
+import { iniciales } from '../utilidades/formato';
+import { colores, espacio, grosor, medida, movimiento, radio, tamanoIcono, tipo } from '../tema/tema';
 
 /**
- * Bandeja "Mensajes" (CU-05): un chat por pedido, con el último mensaje y los no leídos.
+ * Bandeja «Mensajes» (CU-05): un chat por pedido, con el último mensaje y los no leídos.
+ * Cada fila: avatar con iniciales, nombre, fecha, último mensaje y el estado del pedido con su icono.
  * Se actualiza en tiempo real; sin señal muestra la última copia guardada.
  */
 export function ListaConversaciones({ rol }) {
@@ -81,31 +85,35 @@ export function ListaConversaciones({ rol }) {
           {error ? <Aviso tipo="sinSenal" mensaje={error} /> : null}
         </>
       )}
-      renderItem={({ item: c }) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Chat con ${c.contraparte}${c.sinLeer ? `, ${c.sinLeer} sin leer` : ''}${c.ultimoMensaje ? `. Último: ${c.ultimoMensaje.contenido}` : ''}`}
-          onPress={() => router.push(`${base}/chat/${c.idPedido}`)}
-          style={({ pressed }) => [styles.fila, pressed && { opacity: 0.85 }]}
-        >
-          <View style={styles.cuerpo}>
-            <View style={styles.encabezado}>
-              <Text style={[styles.nombre, c.sinLeer ? styles.nombreNuevo : null]} numberOfLines={1}>{c.contraparte}</Text>
-              {c.ultimoMensaje ? <Text style={styles.fecha}>{fechaCorta(c.ultimoMensaje.fecha)}</Text> : null}
+      renderItem={({ item: c }) => {
+        const estado = ESTADOS_PEDIDO[c.estadoPedido];
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Chat con ${c.contraparte}${c.sinLeer ? `, ${c.sinLeer} sin leer` : ''}${c.ultimoMensaje ? `. Último: ${c.ultimoMensaje.contenido}` : ''}`}
+            onPress={() => router.push(`${base}/chat/${c.idPedido}`)}
+            style={({ pressed }) => [styles.fila, pressed && styles.presionada]}
+          >
+            <View style={styles.avatar}><Text style={styles.avatarTexto}>{iniciales(c.contraparte)}</Text></View>
+            <View style={styles.cuerpo}>
+              <View style={styles.encabezado}>
+                <Text style={[styles.nombre, c.sinLeer ? styles.nombreNuevo : null]}>{c.contraparte}</Text>
+                {c.ultimoMensaje ? <Text style={styles.fecha}>{fechaCorta(c.ultimoMensaje.fecha)}</Text> : null}
+              </View>
+              <Text style={[styles.ultimo, c.sinLeer ? styles.ultimoNuevo : null]}>
+                {c.ultimoMensaje ? `${c.ultimoMensaje.propio ? 'Usted: ' : ''}${c.ultimoMensaje.contenido}` : 'Sin mensajes todavía'}
+              </Text>
+              <View style={styles.pedido}>
+                <Icono nombre={estado.simbolo} tamano={tamanoIcono.s} color={colores.textoSecundario} />
+                <Text style={styles.pedidoTexto}>Pedido {estado.texto.toLowerCase()}{c.abierto ? '' : ', solo lectura'}</Text>
+              </View>
             </View>
-            <Text style={styles.ultimo} numberOfLines={1}>
-              {c.ultimoMensaje ? `${c.ultimoMensaje.propio ? 'Usted: ' : ''}${c.ultimoMensaje.contenido}` : 'Sin mensajes todavía'}
-            </Text>
-            <Text style={styles.pedido}>{ESTADOS_PEDIDO[c.estadoPedido].icono} Pedido {ESTADOS_PEDIDO[c.estadoPedido].texto.toLowerCase()}{c.abierto ? '' : ' · solo lectura'}</Text>
-          </View>
-          {c.sinLeer ? <View style={styles.insignia}><Text style={styles.insigniaTexto}>{c.sinLeer}</Text></View> : null}
-        </Pressable>
-      )}
+            {c.sinLeer ? <View style={styles.insignia}><Text style={styles.insigniaTexto}>{c.sinLeer}</Text></View> : null}
+          </Pressable>
+        );
+      }}
       ListEmptyComponent={conversaciones ? (
-        <View style={styles.vacio} testID="conversaciones-vacio">
-          <Text style={styles.vacioIcono} importantForAccessibility="no">💬</Text>
-          <Text style={styles.vacioTexto}>No tiene conversaciones. El chat se abre desde cada pedido.</Text>
-        </View>
+        <EstadoVacio testID="conversaciones-vacio" icono="mensajes" titulo="No tiene conversaciones." mensaje="El chat se abre desde cada pedido." />
       ) : null}
     />
   );
@@ -113,18 +121,29 @@ export function ListaConversaciones({ rol }) {
 
 const styles = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colores.fondo },
-  lista: { padding: espacio.m },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, borderBottomWidth: 1, borderBottomColor: colores.superficie, paddingVertical: espacio.m },
-  cuerpo: { flex: 1, minWidth: 0, gap: 2 },
-  encabezado: { flexDirection: 'row', justifyContent: 'space-between', gap: espacio.s },
-  nombre: { flex: 1, fontSize: texto.base, fontWeight: '700', color: colores.texto },
-  nombreNuevo: { fontWeight: '900' },
-  fecha: { fontSize: 12, color: colores.textoSecundario },
-  ultimo: { fontSize: texto.pequeno, color: colores.texto },
-  pedido: { fontSize: 12, color: colores.textoSecundario },
-  insignia: { minWidth: 28, height: 28, borderRadius: 14, backgroundColor: colores.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  insigniaTexto: { color: '#FFFFFF', fontWeight: '800', fontSize: texto.pequeno },
-  vacio: { alignItems: 'center', padding: espacio.xl },
-  vacioIcono: { fontSize: 48 },
-  vacioTexto: { fontSize: texto.base, color: colores.textoSecundario, textAlign: 'center', marginTop: espacio.s },
+  lista: { padding: espacio.m, width: '100%', maxWidth: medida.contenidoMax, alignSelf: 'center' },
+  fila: {
+    flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.m,
+    borderBottomWidth: grosor.fino, borderBottomColor: colores.divisor,
+  },
+  presionada: { opacity: movimiento.opacidadPresionado },
+  avatar: {
+    width: medida.avatar, height: medida.avatar, borderRadius: radio.pastilla, backgroundColor: colores.primarioClaro,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  avatarTexto: { ...tipo.cuerpoFuerte, color: colores.primarioOscuro },
+  cuerpo: { flex: 1, minWidth: 0, gap: espacio.xxs },
+  encabezado: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: espacio.s },
+  nombre: { ...tipo.cuerpo, flexShrink: 1 },
+  nombreNuevo: { ...tipo.cuerpoFuerte },
+  fecha: { ...tipo.pequeno },
+  ultimo: { ...tipo.pequeno, color: colores.texto },
+  ultimoNuevo: { ...tipo.pequenoFuerte },
+  pedido: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs },
+  pedidoTexto: { ...tipo.pequeno, flexShrink: 1 },
+  insignia: {
+    minWidth: medida.contador, height: medida.contador, borderRadius: radio.pastilla, backgroundColor: colores.error,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xs,
+  },
+  insigniaTexto: { ...tipo.pequenoFuerte, color: colores.textoSobrePrimario },
 });

@@ -70,7 +70,7 @@ describe('CU-05 · Chat por pedido (AGRO-11)', () => {
     const { cuerpo } = de(app.llamadas, 'POST /pedidos/ped-1/mensajes')[0];
     expect(cuerpo.contenido).toBe('A las 9 en el parque');
     expect(cuerpo.id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await screen.findByLabelText(/^Usted, \d{2}:\d{2}: A las 9 en el parque · ✓ Enviado$/)).toBeTruthy();
+    expect(await screen.findByLabelText(/^Usted, \d{2}:\d{2}: A las 9 en el parque · Enviado$/)).toBeTruthy();
     expect(screen.getByLabelText('Escriba un mensaje').props.value).toBe('');
 
     // La respuesta de Rosa llega por WebSocket y se marca leída al estar en la pantalla.
@@ -79,12 +79,12 @@ describe('CU-05 · Chat por pedido (AGRO-11)', () => {
     expect(await screen.findByText('Perfecto, allá nos vemos')).toBeTruthy();
     await waitFor(() => expect(de(app.llamadas, 'POST /pedidos/ped-1/mensajes/leidos')).toHaveLength(2));
 
-    // Rosa lee el mensaje de Andrés: ✓✓ Leído.
+    // Rosa lee el mensaje de Andrés: «Leído» con doble marca.
     await emitir({ tipo: 'mensajes_leidos', idPedido: 'ped-1', idLector: 'u-rosa', ids: [cuerpo.id] });
-    expect(await screen.findByLabelText(/A las 9 en el parque · ✓✓ Leído$/)).toBeTruthy();
+    expect(await screen.findByLabelText(/A las 9 en el parque · Leído$/)).toBeTruthy();
   });
 
-  test('CU-05 A1: sin señal el mensaje queda ⏳ Pendiente y se reenvía solo con el mismo id', async () => {
+  test('CU-05 A1: sin señal el mensaje queda «Pendiente» y se reenvía solo con el mismo id', async () => {
     const app = await abrirComo(usuarioAndres, '/consumidor/chat/ped-1', {
       'GET /pedidos/ped-1': () => [200, { pedido: pedidoApi() }],
       'GET /pedidos/ped-1/mensajes': () => [200, { abierto: true, estadoPedido: 'ACEPTADO', mensajes: [msg()] }],
@@ -97,7 +97,7 @@ describe('CU-05 · Chat por pedido (AGRO-11)', () => {
     await modoAvion();
     await escribir('Voy en camino');
     await pulsar('Enviar');
-    expect(await screen.findByLabelText(/Voy en camino · ⏳ Pendiente$/)).toBeTruthy();
+    expect(await screen.findByLabelText(/Voy en camino · Pendiente$/)).toBeTruthy();
     const [op] = await operacionesEnCola();
     expect(op).toMatchObject({ entidad: 'MENSAJE', tipo: 'CREAR', payload: { idPedido: 'ped-1', contenido: 'Voy en camino' } });
 
@@ -244,16 +244,22 @@ describe('CU-07 · Mis ventas (AGRO-13)', () => {
       'GET /ventas?periodo=mes_anterior': () => [200, ventas({ resumen: { pedidosEntregados: 0, ingresos: 0, ticketPromedio: 0 }, serie: [], topProductos: [] })],
     });
     expect(await screen.findByTestId('kpi-ingresos')).toHaveTextContent(/\$ 268\.500/);
-    expect(screen.getByTestId('kpi-pedidos')).toHaveTextContent(/^2/);
+    // AT-08-001: el indicador muestra primero su nombre y debajo la cifra.
+    expect(screen.getByTestId('kpi-pedidos')).toHaveTextContent(/^Pedidos entregados\s*2$/);
     expect(screen.getByTestId('kpi-promedio')).toHaveTextContent(/134\.250/);
     expect(screen.getByLabelText(/^1\. Papa pastusa: 3 bultos, \$ 255\.000, 2 pedidos$/)).toBeTruthy();
     expect(screen.getByTestId('en-curso')).toHaveTextContent(/1 pedido por \$ 85\.000/);
 
-    await pulsar('2 oct: $ 170.000');
-    expect(screen.getByText('2 oct: $ 170.000 · 1 pedido')).toBeTruthy();
+    // AT-08-001: las barras ya no son botones de menos de 48 dp; se recorren con «Día anterior» y «Día siguiente».
+    await pulsar('Día siguiente');
+    expect(screen.getByTestId('lectura-grafico')).toHaveTextContent('1 oct: $ 0, 0 pedidos');
+    await pulsar('Día siguiente');
+    expect(screen.getByTestId('lectura-grafico')).toHaveTextContent('2 oct: $ 170.000, 1 pedido');
+    await pulsar('Día anterior');
+    expect(screen.getByTestId('lectura-grafico')).toHaveTextContent('1 oct: $ 0, 0 pedidos');
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Mes pasado' }));
-    expect(await screen.findByTestId('sin-ventas')).toHaveTextContent(/Una venta cuenta cuando marca el pedido como ✅ Entregado/);
+    expect(await screen.findByTestId('sin-ventas')).toHaveTextContent(/Una venta cuenta cuando marca el pedido como «Entregado»/);
     expect(de(app.llamadas, 'GET /ventas?periodo=mes_anterior')).toHaveLength(1);
   });
 
@@ -303,7 +309,7 @@ describe('Tiempo real y avisos (AGRO-20 · RF-16a)', () => {
     await waitFor(() => expect(de(app.llamadas, 'POST /dispositivos')).toHaveLength(1));
     expect(de(app.llamadas, 'POST /dispositivos')[0].cuerpo).toEqual({ token: 'fcm-token-de-prueba-0123456789:APA91b', plataforma: 'ANDROID' });
 
-    await act(async () => global.__push.tocar({ idPedido: 'ped-7', tipo: 'PEDIDO_NUEVO' }));
+    await act(async () => global.__push.tocar({ idPedido: 'ped-7', tipo: 'PEDIDO_NUEVO', idDestinatario: 'u-rosa' }));
     await waitFor(() => expect(app.getPathname()).toBe('/productor/pedido/ped-7'));
 
     await act(async () => router.push('/productor'));

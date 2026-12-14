@@ -12,6 +12,23 @@ const ESTADOS_TEXTO = Object.freeze({
   ENTREGADO: { titulo: '📦 Pedido entregado', cuerpo: (f) => `Se entregó su pedido de ${f.productos}. Califique a ${f.p_nombre}.` },
 });
 
+/**
+ * O-1 (AT-05-002): lo que muestra el sistema operativo del teléfono (aunque la sesión ya se haya cerrado o sea de otra
+ * cuenta) no lleva datos personales: ni nombres, ni productos, ni montos, ni texto libre (chat, motivos). El detalle
+ * queda en la bandeja de la app, que exige sesión.
+ */
+const TEXTO_PUSH = Object.freeze({
+  PEDIDO_NUEVO: { titulo: '🧺 Nuevo pedido', cuerpo: 'Tiene un pedido nuevo. Ábralo para aceptarlo.' },
+  PEDIDO_PAGADO: { titulo: '💳 Pedido pagado', cuerpo: 'El pago en línea fue aprobado. Ya puede aceptar el pedido.' },
+  PEDIDO_ACEPTADO: { titulo: '✅ Pedido aceptado', cuerpo: 'Su pedido fue aceptado. Le avisaremos cuando salga.' },
+  PEDIDO_EN_CAMINO: { titulo: '🚚 Pedido en camino', cuerpo: 'Su pedido va en camino.' },
+  PEDIDO_ENTREGADO: { titulo: '📦 Pedido entregado', cuerpo: 'Su pedido fue entregado. Ya puede calificarlo.' },
+  PEDIDO_CANCELADO: { titulo: '❌ Pedido cancelado', cuerpo: 'Se canceló un pedido. Ábralo para ver el detalle.' },
+  MENSAJE: { titulo: '💬 Mensaje nuevo', cuerpo: 'Tiene un mensaje nuevo en un pedido.' },
+});
+const TEXTO_PUSH_GENERICO = Object.freeze({ titulo: 'AgroTech', cuerpo: 'Tiene un aviso nuevo. Ábralo en la app.' });
+const textoPush = (tipo) => TEXTO_PUSH[tipo] || TEXTO_PUSH_GENERICO;
+
 const publicaNotificacion = (n) => ({
   id: n.id_notificacion, tipo: n.tipo, titulo: n.titulo, cuerpo: n.cuerpo, datos: n.datos, fecha: n.creado_en, leida: !!n.leida_en,
 });
@@ -52,9 +69,12 @@ function createNotificacionesService({ pool, fcm, eventos }) {
     const { rows: dispositivos } = await pool.query("SELECT token FROM dispositivo WHERE id_usuario = $1 AND estado = 'VIGENTE'", [n.id_usuario]);
     let enviadas = 0;
     let temporal = null;
+    const { titulo, cuerpo } = textoPush(n.tipo);
+    // El destinatario viaja en el aviso: la app lo descarta si la sesión del teléfono es de otra cuenta (O-1).
+    const datos = { ...n.datos, tipo: n.tipo, idDestinatario: n.id_usuario };
     for (const { token } of dispositivos) {
       try {
-        const r = await fcm.enviar({ token, titulo: n.titulo, cuerpo: n.cuerpo, datos: { ...n.datos, tipo: n.tipo } });
+        const r = await fcm.enviar({ token, titulo, cuerpo, datos });
         if (r === 'ENVIADA') enviadas += 1;
         else await pool.query("UPDATE dispositivo SET estado = 'INVALIDO' WHERE token = $1", [token]);
       } catch (err) {
@@ -224,4 +244,4 @@ function createNotificacionesService({ pool, fcm, eventos }) {
   };
 }
 
-module.exports = { createNotificacionesService, MAX_INTENTOS, publicaNotificacion };
+module.exports = { createNotificacionesService, MAX_INTENTOS, publicaNotificacion, textoPush };

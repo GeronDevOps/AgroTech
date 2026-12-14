@@ -54,14 +54,21 @@ const reportePublico = (r) => ({
 function createReportesService({ pool }) {
   /** Dueño del contenido reportado; también valida que el reportante pueda verlo. */
   async function reportado(db, usuario, { tipoContenido, idContenido }) {
+    // SEG-04: solo se reporta lo que el reportante puede ver; lo oculto responde 404 como lo inexistente
+    // (sin oráculo de existencia). Una publicación pausada o de una cuenta suspendida no está a la vista.
     if (tipoContenido === 'PRODUCTO') {
-      const { rows: [p] } = await db.query("SELECT id_productor FROM producto WHERE id_producto = $1 AND estado <> 'INACTIVA'", [idContenido]);
+      const { rows: [p] } = await db.query(
+        `SELECT p.id_productor FROM producto p JOIN usuario u ON u.id_usuario = p.id_productor
+         WHERE p.id_producto = $1 AND p.estado IN ('ACTIVA', 'AGOTADA') AND u.estado = 'ACTIVA'`,
+        [idContenido],
+      );
       if (!p) throw errores.noEncontrado('La publicación no existe.');
       return p.id_productor;
     }
     if (tipoContenido === 'CALIFICACION') {
       const { rows: [c] } = await db.query(
-        'SELECT p.id_consumidor FROM calificacion c JOIN pedido p ON p.id_pedido = c.id_pedido WHERE c.id_calificacion = $1', [idContenido],
+        'SELECT p.id_consumidor FROM calificacion c JOIN pedido p ON p.id_pedido = c.id_pedido WHERE c.id_calificacion = $1 AND NOT c.oculta',
+        [idContenido],
       );
       if (!c) throw errores.noEncontrado('El comentario no existe.');
       return c.id_consumidor;

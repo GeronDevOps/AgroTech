@@ -8,6 +8,7 @@ const SELECT_PRODUCTO = `
   SELECT p.id_producto, p.id_productor, p.nombre, p.descripcion, p.categoria, p.precio, p.unidad_medida,
          p.stock, p.foto_url, p.municipio, p.estado, p.version, p.fecha_publicacion, p.actualizado_en,
          u.nombres AS productor_nombres, u.apellidos AS productor_apellidos, u.verificado AS productor_verificado,
+         u.estado AS productor_estado,
          r.promedio AS calificacion_promedio, COALESCE(r.total_calificaciones, 0) AS calificacion_total
   FROM producto p
   JOIN usuario u ON u.id_usuario = p.id_productor

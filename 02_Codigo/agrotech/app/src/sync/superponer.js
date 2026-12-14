@@ -27,18 +27,45 @@ export function productoProvisional(op, usuario) {
   };
 }
 
-/** Aplica la última edición en cola de una publicación (precio y cantidad que el productor ve). */
+const CAMPOS_EDITABLES = ['nombre', 'descripcion', 'precio', 'stock'];
+
+/** Estado tras un cambio de cantidad: 0 agota una publicación activa y >0 reactiva una agotada (no toca las pausadas). */
+function estadoPorStock(estado, stock) {
+  if (stock === 0 && estado === 'ACTIVA') return 'AGOTADA';
+  if (stock > 0 && estado === 'AGOTADA') return 'ACTIVA';
+  return estado;
+}
+
+/** CU-10 A4: mismo resultado que PATCH /productos/{id}/estado en el servidor. */
+function estadoPorAccion(estado, accion, stock) {
+  if (accion === 'PAUSAR') return 'PAUSADA';
+  if (accion === 'RETIRAR') return 'INACTIVA';
+  if (accion === 'REACTIVAR') return Number(stock) === 0 ? 'AGOTADA' : 'ACTIVA';
+  return estado;
+}
+
+/**
+ * Aplica, en orden, las operaciones en cola de una publicación: ediciones (nombre, descripción, precio y cantidad) y
+ * cambios de estado (pausar, reactivar, retirar). R-27 (AT-05-002): antes solo se reflejaban precio y cantidad.
+ * Las operaciones con error no se aplican (prevalece el servidor); la marca de sincronización es la de la última.
+ */
 export function conCola(producto, ops) {
   if (!producto) return producto;
-  const edicion = [...ops].reverse().find((o) => o.idEntidad === producto.id && o.tipo === 'EDITAR');
-  if (!edicion) return producto;
-  if (edicion.estado === 'CON_ERROR') return { ...producto, sync: estadoSync(edicion) }; // prevalece el servidor
-  const { precio, stock } = edicion.payload;
-  const nuevoStock = stock !== undefined ? stock : producto.stock;
-  let { estado } = producto;
-  if (nuevoStock === 0 && estado === 'ACTIVA') estado = 'AGOTADA';
-  if (nuevoStock > 0 && estado === 'AGOTADA') estado = 'ACTIVA';
-  return { ...producto, precio: precio !== undefined ? precio : producto.precio, stock: nuevoStock, estado, sync: estadoSync(edicion) };
+  const propias = ops.filter((o) => o.idEntidad === producto.id && (o.tipo === 'EDITAR' || o.tipo === 'ESTADO'));
+  if (!propias.length) return producto;
+  let resultado = { ...producto };
+  for (const o of propias) {
+    if (o.estado === 'CON_ERROR') continue;
+    const d = o.payload || {};
+    if (o.tipo === 'EDITAR') {
+      for (const campo of CAMPOS_EDITABLES) if (d[campo] !== undefined) resultado[campo] = d[campo];
+      if (d.stock !== undefined) resultado.estado = estadoPorStock(resultado.estado, d.stock);
+    } else {
+      resultado.estado = estadoPorAccion(resultado.estado, d.accion, resultado.stock);
+    }
+  }
+  resultado = { ...resultado, sync: estadoSync(propias[propias.length - 1]) };
+  return resultado;
 }
 
 /** "Mis productos": primero lo que aún no llega al servidor, luego lo publicado con sus ediciones en cola. */

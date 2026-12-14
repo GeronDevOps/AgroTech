@@ -15,7 +15,13 @@ beforeAll(async () => {
   await migrate({ log: () => {} });
   await vaciarUsuarios(pool);
   await fs.rm(config.fotos.dir, { recursive: true, force: true });
-  servidor = createApp({ pool }).listen(0);
+  // DISC-01: con un host (o con aislar-red.cjs, que lo fija en 127.0.0.1) el enlace es asíncrono:
+  // se espera al evento «listening» antes de leer el puerto.
+  servidor = createApp({ pool }).listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => {
+    servidor.once('listening', resolve);
+    servidor.once('error', reject);
+  });
   api = `http://127.0.0.1:${servidor.address().port}`;
 });
 

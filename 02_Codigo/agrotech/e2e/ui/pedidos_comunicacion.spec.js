@@ -1,5 +1,5 @@
 // Pruebas de interfaz: CU-05 chat (dos teléfonos), CU-06 calificar, CU-07 ventas, CU-15 mis pedidos, CU-17 conflicto
-const { test, expect, entrar, red } = require('./ayudas');
+const { test, expect, entrar, entrarYSincronizar, red } = require('./ayudas');
 const {
   auth, json, crearCuenta, publicar, pedir, cambiarEstado, entregar, percentil,
 } = require('../soporte/api');
@@ -46,7 +46,7 @@ test('CP-09 (UI): el mensaje llega en tiempo real al otro teléfono con su hora'
     latencias.push(Date.now() - inicio);
   }
   // El primer mensaje de Andrés termina «Leído», porque Rosa tiene el chat abierto.
-  await expect(page.getByText('✓✓ Leído').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Leído', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
   test.info().annotations.push({ type: 'medición', description: `Mensaje visible en el otro teléfono: ${latencias.map((l) => `${l} ms`).join(' · ')} (p95 ${percentil(latencias, 95)} ms)` });
   expect(percentil(latencias, 95)).toBeLessThan(3000);
 });
@@ -121,9 +121,8 @@ test('CP-14 (UI): «Mis pedidos» muestra los activos con su estado vigente y se
 test('CP-17 (UI): editar sin conexión mientras cambia la versión → «Con error» y prevalece el servidor', { tag: '@CP-17' }, async ({ page, api }) => {
   const rosa = await crearCuenta(api, { rol: 'PRODUCTOR', nombres: 'Rosa' });
   const papa = await publicar(api, rosa.token, { nombre: 'Papa pastusa', precio: 85000, stock: 20 });
-  await entrar(page, rosa.correo);
+  await entrarYSincronizar(page, rosa.correo); // primera sincronización (copia local)
   await expect(page.getByText('Hola, Rosa')).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(2000); // primera sincronización (copia local)
 
   await red(page, false);
   await page.getByRole('button', { name: /^Mis productos/ }).click();
@@ -138,7 +137,9 @@ test('CP-17 (UI): editar sin conexión mientras cambia la versión → «Con err
   await red(page, true);
   await expect(page.getByTestId('aviso-error-sync')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('aviso-error-sync')).toContainText('No se aplicó su cambio');
-  await expect(page.getByText(/\$ 95\.000 \//)).toBeVisible();
+  // AT-08-001: la cabecera usa la tablilla de precio («$ 95.000» y «por bulto» en textos separados); se comprueba su
+  // etiqueta accesible, que es la que lee el lector de pantalla: prevalece el precio del servidor.
+  await expect(page.getByLabel(/^\$ 95\.000 por /).first()).toBeVisible();
   await expect(page.getByTestId('estado-sync')).toContainText('Con error');
 
   const servidor = (await json(await api.get(`productos/${papa.id}`, { headers: auth(rosa.token) }))).producto;

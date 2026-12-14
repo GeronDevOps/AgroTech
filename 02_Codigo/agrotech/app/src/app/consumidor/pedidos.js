@@ -11,8 +11,8 @@ export default function PedidosConsumidor() {
       contraparteDe={(p) => p.productor.nombre}
       onAbrir={(p) => router.push(`/consumidor/pedido/${p.id}`)}
       vacio="No tiene pedidos activos."
-      accionVacio={{ titulo: '🛒 Ir al catálogo', onPress: () => router.replace('/consumidor') }}
-      encabezado={nuevos ? <Aviso tipo="info" mensaje={`✓ Se crearon ${nuevos} pedidos, uno por productor.`} testID="aviso-nuevos" /> : null}
+      accionVacio={{ titulo: 'Ir al catálogo', icono: 'carrito', onPress: () => router.replace('/consumidor') }}
+      encabezado={nuevos ? <Aviso tipo="exito" mensaje={`Se crearon ${nuevos} pedidos, uno por productor.`} testID="aviso-nuevos" /> : null}
     />
   );
 }

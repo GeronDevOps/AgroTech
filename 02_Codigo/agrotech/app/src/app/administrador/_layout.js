@@ -10,7 +10,7 @@ export default function AdministradorLayout() {
       <Stack.Screen name="reporte/[id]" options={{ title: 'Revisar reporte' }} />
       <Stack.Screen name="usuarios" options={{ title: 'Usuarios' }} />
       <Stack.Screen name="usuario/[id]" options={{ title: 'Usuario' }} />
-      <Stack.Screen name="supresiones" options={{ title: 'Solicitudes de supresión' }} />
+      <Stack.Screen name="supresiones" options={{ title: 'Supresión de datos' }} />
       <Stack.Screen name="bitacora" options={{ title: 'Bitácora' }} />
     </Stack>
   );

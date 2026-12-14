@@ -10,7 +10,10 @@ import { SelectorMunicipio } from '../../componentes/SelectorMunicipio';
 import { ROLES, useSesion } from '../../sesion/SesionContext';
 import { useConexion } from '../../hooks/useConexion';
 import { limpiarTelefono, mensajeDeError, validarRegistro } from '../../validacion/cuenta';
-import { colores, espacio, texto } from '../../tema/tema';
+import { Icono } from '../../componentes/Icono';
+import { TituloPantalla } from '../../componentes/TituloPantalla';
+import { marco } from '../../tema/pantalla';
+import { colores, espacio, medida, radio, tamanoIcono, tipo, toque } from '../../tema/tema';
 
 const VERSION_AVISO = '1.0';
 
@@ -77,12 +80,11 @@ export default function Registro() {
 
   if (!rol) {
     return (
-      <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-        <Text style={styles.paso}>Paso 1 de 2</Text>
-        <Text style={styles.titulo} accessibilityRole="header">¿Cómo va a usar AgroTech?</Text>
+      <ScrollView style={marco.pantalla} contentContainerStyle={marco.formulario}>
+        <TituloPantalla titulo="¿Cómo va a usar AgroTech?" subtitulo="Puede tener una cuenta de cada tipo con correos distintos." pasos={{ actual: 1, total: 2 }} />
         <View style={styles.rejilla}>
-          <Mosaico icono="🌱" titulo="Vendo mi cosecha" detalle="Soy productor" color={colores.mosaicos.publicar} onPress={() => setRol(ROLES.PRODUCTOR)} />
-          <Mosaico icono="🛒" titulo="Compro productos" detalle="Soy consumidor" color={colores.mosaicos.pedidos} onPress={() => setRol(ROLES.CONSUMIDOR)} />
+          <Mosaico icono="brote" titulo="Vendo mi cosecha" detalle="Soy productor" color={colores.mosaicos.publicar} onPress={() => setRol(ROLES.PRODUCTOR)} />
+          <Mosaico icono="carrito" titulo="Compro productos" detalle="Soy consumidor" color={colores.mosaicos.pedidos} onPress={() => setRol(ROLES.CONSUMIDOR)} />
         </View>
         <BotonGrande titulo="Ya tengo cuenta" variante="secundario" onPress={() => router.replace('/iniciar-sesion')} />
       </ScrollView>
@@ -90,11 +92,12 @@ export default function Registro() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-        <Text style={styles.paso}>Paso 2 de 2</Text>
+    <KeyboardAvoidingView style={marco.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView ref={scrollRef} contentContainerStyle={marco.formulario} keyboardShouldPersistTaps="handled">
+        <TituloPantalla titulo="Sus datos" subtitulo="Los usamos para su cuenta y para comunicarlo con compradores o vendedores." pasos={{ actual: 2, total: 2 }} />
         <View style={styles.filaRol}>
-          <Text style={styles.rolElegido}>{rol === ROLES.PRODUCTOR ? '🌱 Cuenta de productor' : '🛒 Cuenta de consumidor'}</Text>
+          <Icono nombre={rol === ROLES.PRODUCTOR ? 'brote' : 'carrito'} tamano={tamanoIcono.m} color={colores.primarioOscuro} />
+          <Text style={styles.rolElegido}>{rol === ROLES.PRODUCTOR ? 'Cuenta de productor' : 'Cuenta de consumidor'}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Cambiar tipo de cuenta" onPress={() => setRol(null)} style={styles.enlace}>
             <Text style={styles.enlaceTexto}>Cambiar</Text>
           </Pressable>
@@ -165,15 +168,15 @@ function AvisoPrivacidad() {
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.l, paddingBottom: espacio.xl },
-  paso: { fontSize: texto.pequeno, fontWeight: '700', color: colores.primario, marginBottom: espacio.xs },
-  titulo: { fontSize: texto.grande, fontWeight: '700', color: colores.texto, marginBottom: espacio.l },
   rejilla: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.m, marginBottom: espacio.l },
-  filaRol: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: espacio.m },
-  rolElegido: { fontSize: texto.base, fontWeight: '700', color: colores.texto },
-  enlace: { minHeight: 48, justifyContent: 'center' },
-  enlaceTexto: { fontSize: texto.base, fontWeight: '700', color: colores.primario, textDecorationLine: 'underline' },
-  aviso: { backgroundColor: colores.superficie, borderRadius: 8, padding: espacio.m },
-  avisoTexto: { fontSize: texto.pequeno, color: colores.texto, lineHeight: 20 },
+  // El tipo de cuenta elegido, en una pastilla brote con el cambio a mano.
+  filaRol: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m,
+    paddingLeft: espacio.m, paddingRight: espacio.s, backgroundColor: colores.primarioClaro, borderRadius: radio.control,
+  },
+  rolElegido: { ...tipo.cuerpoFuerte, color: colores.primarioOscuro, flex: 1, minWidth: medida.columnaTexto },
+  enlace: { minHeight: toque.minimo, justifyContent: 'center', paddingHorizontal: espacio.s },
+  enlaceTexto: { ...tipo.cuerpoFuerte, color: colores.primario, textDecorationLine: 'underline' },
+  aviso: { backgroundColor: colores.superficie, borderRadius: radio.control, padding: espacio.m },
+  avisoTexto: { ...tipo.pequeno, color: colores.texto },
 });

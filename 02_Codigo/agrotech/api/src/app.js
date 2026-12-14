@@ -6,6 +6,7 @@ const { notFound, errorHandler } = require('./middleware/error-handler');
 const { cors } = require('./middleware/cors');
 const config = require('./config/env');
 const { crearAlmacenFotos } = require('./almacenamiento');
+const { limitar } = require('./middleware/limitar');
 
 /**
  * Crea la aplicación Express sin abrir el puerto, para poder probarla con supertest.
@@ -33,8 +34,10 @@ function createApp(deps) {
   if (almacenFotos.tipo === 'local') {
     app.use('/fotos', express.static(almacenFotos.dir, { immutable: true, maxAge: '30d', index: false }));
   }
-  const api = apiRoutes({ ...deps, almacenFotos });
-  app.use('/api/v1', api);
+  // SEG-03: límites por IP. Las pruebas pueden inyectar los suyos (deps.limites); null los desactiva.
+  const limites = deps.limites !== undefined ? deps.limites : config.limites;
+  const api = apiRoutes({ ...deps, almacenFotos, limites });
+  app.use('/api/v1', limitar(limites && limites.general, { nombre: 'general' }), api);
   app.locals.servicios = api.servicios;   // la tarea programada de server.js usa pedidosService
 
   app.use(notFound);

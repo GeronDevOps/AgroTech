@@ -95,7 +95,7 @@ test.describe('CU-10 / CU-11 / CU-12 · Publicaciones, búsqueda y cercanía', (
     const rosa = await crearCuenta(request, { rol: 'PRODUCTOR' });
     const andres = await crearCuenta(request);
     const nombre = `Mora ${marca()}`;
-    let mora = await publicar(request, rosa.token, { nombre, categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 5 }, 'platano');
+    let mora = await publicar(request, rosa.token, { nombre, categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 5 }, 'mora');
     const estado = (accion, version) => request.patch(`productos/${mora.id}/estado`, { headers: auth(rosa.token), data: { accion, version } });
     const buscar = async () => (await json(await request.get(`productos?q=${encodeURIComponent(nombre)}`, { headers: auth(andres.token) }))).productos;
 
@@ -138,8 +138,8 @@ test.describe('CU-10 / CU-11 / CU-12 · Publicaciones, búsqueda y cercanía', (
     const m = marca();
     const ocana = await crearCuenta(request, { rol: 'PRODUCTOR', municipio: 'Ocaña' });
     const pamplona = await crearCuenta(request, { rol: 'PRODUCTOR', municipio: 'Pamplona' });
-    await publicar(request, ocana.token, { nombre: `Tomate ${m} Ocaña`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Ocaña' }, 'cebolla');
-    await publicar(request, pamplona.token, { nombre: `Tomate ${m} Pamplona`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Pamplona' }, 'cebolla');
+    await publicar(request, ocana.token, { nombre: `Tomate ${m} Ocaña`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Ocaña' }, 'tomate');
+    await publicar(request, pamplona.token, { nombre: `Tomate ${m} Pamplona`, categoria: 'HORTALIZAS', unidad: 'kg', municipio: 'Pamplona' }, 'tomate');
     const andres = await crearCuenta(request, { municipio: 'Pamplonita' });
     const q = async (params) => json(await request.get(`productos?${new URLSearchParams({ q: `tomate ${m}`, orden: 'cercania', ...params })}`, { headers: auth(andres.token) }));
 

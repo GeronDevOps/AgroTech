@@ -3,12 +3,14 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BotonGrande } from './BotonGrande';
 import { estilosCampo } from './CampoTexto';
+import { ICONOS, Icono } from './Icono';
 import { sinTildes } from '../datos/municipios';
-import { colores, espacio, texto, toque } from '../tema/tema';
+import { colores, espacio, grosor, movimiento, tamanoIcono, tipo, toque } from '../tema/tema';
 
 /**
- * Lista de opciones a pantalla completa para los filtros del catálogo (wireframe 3: "Municipio ▾ · Categoría ▾").
- * opciones: [{ valor, texto, icono? }]; la primera opción "Todos" tiene valor null.
+ * Lista de opciones a pantalla completa para los filtros del catálogo (wireframe 3: municipio, categoría y orden).
+ * opciones: [{ valor, texto, icono? }] con `icono` del sistema; la primera opción «Todos» tiene valor null.
+ * La elegida se marca con fondo brote, texto fuerte y el icono de aprobado (no solo color).
  */
 export function HojaSeleccion({ visible, titulo, opciones, valor, onElegir, onCerrar, buscador = false }) {
   const [filtro, setFiltro] = useState('');
@@ -28,6 +30,7 @@ export function HojaSeleccion({ visible, titulo, opciones, valor, onElegir, onCe
         <Text style={styles.titulo} accessibilityRole="header">{titulo}</Text>
         {buscador ? (
           <View style={[estilosCampo.caja, styles.buscadorCaja]}>
+            <Icono nombre="buscar" tamano={tamanoIcono.m} color={colores.textoSecundario} style={styles.lupa} />
             <TextInput
               accessibilityLabel={`Buscar en ${titulo}`}
               placeholder="Buscar…"
@@ -45,17 +48,18 @@ export function HojaSeleccion({ visible, titulo, opciones, valor, onElegir, onCe
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => {
             const elegida = item.valor === valor;
+            const color = elegida ? colores.primarioOscuro : colores.texto;
             return (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={item.texto}
                 accessibilityState={{ selected: elegida }}
                 onPress={() => elegir(item.valor)}
-                style={({ pressed }) => [styles.opcion, elegida && styles.elegida, pressed && { opacity: 0.7 }]}
+                style={({ pressed }) => [styles.opcion, elegida && styles.elegida, pressed && styles.presionada]}
               >
-                <Text style={[styles.opcionTexto, elegida && styles.opcionTextoElegida]}>
-                  {item.icono ? `${item.icono}  ` : ''}{item.texto}{elegida ? '  ✓' : ''}
-                </Text>
+                {item.icono && ICONOS[item.icono] ? <Icono nombre={item.icono} tamano={tamanoIcono.m} color={color} /> : null}
+                <Text style={[styles.opcionTexto, elegida && styles.opcionTextoElegida]}>{item.texto}</Text>
+                {elegida ? <Icono nombre="aprobado" tamano={tamanoIcono.m} color={color} /> : null}
               </Pressable>
             );
           }}
@@ -68,11 +72,16 @@ export function HojaSeleccion({ visible, titulo, opciones, valor, onElegir, onCe
 
 const styles = StyleSheet.create({
   modal: { flex: 1, backgroundColor: colores.fondo, padding: espacio.m },
-  titulo: { fontSize: texto.titulo, fontWeight: '700', color: colores.texto, marginBottom: espacio.m },
-  buscadorCaja: { marginBottom: espacio.s },
-  buscador: { flex: 1, minWidth: 0, fontSize: texto.base, paddingHorizontal: espacio.m, minHeight: toque.boton, color: colores.texto },
-  opcion: { minHeight: toque.boton, justifyContent: 'center', paddingHorizontal: espacio.m, borderBottomWidth: 1, borderBottomColor: colores.superficie },
+  titulo: { ...tipo.titulo, marginBottom: espacio.m },
+  buscadorCaja: { marginBottom: espacio.s, flexDirection: 'row', alignItems: 'center' },
+  lupa: { marginLeft: espacio.m },
+  buscador: { ...tipo.cuerpo, flex: 1, minWidth: 0, paddingHorizontal: espacio.s, minHeight: toque.boton },
+  opcion: {
+    minHeight: toque.boton, flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingHorizontal: espacio.m,
+    borderBottomWidth: grosor.fino, borderBottomColor: colores.divisor,
+  },
   elegida: { backgroundColor: colores.primarioClaro },
-  opcionTexto: { fontSize: texto.base, color: colores.texto },
-  opcionTextoElegida: { fontWeight: '700', color: colores.enLineaTexto },
+  presionada: { opacity: movimiento.opacidadPresionado },
+  opcionTexto: { ...tipo.cuerpo, flex: 1 },
+  opcionTextoElegida: { ...tipo.cuerpoFuerte, color: colores.primarioOscuro },
 });

@@ -26,6 +26,8 @@ class ReporteroBanco {
       mediciones: prueba.annotations.filter((a) => a.type === 'medición').map((a) => a.description),
       traza: traza ? JSON.parse(traza.body.toString()) : [],
       capturas: resultado.attachments.filter((a) => a.name.startsWith('captura: ')).map((a) => path.basename(a.path)),
+      // Quita los códigos de color ANSI (ESC[…m) del mensaje: el carácter de control es intencionado.
+      // eslint-disable-next-line no-control-regex
       error: resultado.error ? String(resultado.error.message || '').replace(/\x1b\[[0-9;]*m/g, '').split('\n').slice(0, 4).join(' ') : null,
     };
     // Si se reintenta, cuenta el último intento.

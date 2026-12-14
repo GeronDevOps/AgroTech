@@ -4,16 +4,34 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "piloto": {
+    "base": {
+      "android": {
+        "image": "latest"
+      }
+    },
+    "desarrollo": {
+      "extends": "base",
+      "developmentClient": true,
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.agrotech.co"
+        "EXPO_PUBLIC_API_URL": "auto"
+      }
+    },
+    "piloto": {
+      "extends": "base",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api-piloto.agrotech.co"
       }
     },
     "produccion": {
+      "extends": "base",
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"

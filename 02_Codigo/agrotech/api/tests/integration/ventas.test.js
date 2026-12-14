@@ -44,7 +44,7 @@ beforeAll(async () => {
   await entregadoEl(p2.id, '2026-10-15T13:00:00Z');
   await entregadoEl(p3.id, '2026-10-01T03:00:00Z'); // 30 de septiembre, 22:00 en Colombia
   await entregadoEl(p5.id, '2026-10-05T15:00:00Z');
-});
+}, 30_000); // DISC-03: 5 cuentas (bcrypt), 3 fotos y 5 pedidos entregados superan los 5 s por defecto con la base en frío
 
 afterAll(async () => {
   await fs.rm(config.fotos.dir, { recursive: true, force: true });

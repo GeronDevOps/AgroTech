@@ -18,11 +18,11 @@ export const MOTIVOS_CANCELACION = Object.freeze({
 });
 
 export const ORDENES = Object.freeze([
-  { valor: 'recientes', texto: 'Más recientes', icono: '🕑' },
-  { valor: 'precio_asc', texto: 'Precio: menor a mayor', icono: '⬆' },
-  { valor: 'precio_desc', texto: 'Precio: mayor a menor', icono: '⬇' },
-  { valor: 'calificacion', texto: 'Mejor calificados', icono: '★' },
-  { valor: 'cercania', texto: 'Cerca de mí', icono: '📍' },
+  { valor: 'recientes', texto: 'Más recientes', icono: 'pendiente' },
+  { valor: 'precio_asc', texto: 'Precio: menor a mayor', icono: 'subir' },
+  { valor: 'precio_desc', texto: 'Precio: mayor a menor', icono: 'bajar' },
+  { valor: 'calificacion', texto: 'Mejor calificados', icono: 'estrella' },
+  { valor: 'cercania', texto: 'Cerca de mí', icono: 'lugar' },
 ]);
 
 export const RADIOS = Object.freeze([

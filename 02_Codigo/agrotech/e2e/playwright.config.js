@@ -51,10 +51,13 @@ module.exports = defineConfig({
       command: 'node src/server.js',
       cwd: '../api',
       url: `${API}/api/v1/salud`,
-      reuseExistingServer: !process.env.CI,
+      // Nunca se reutiliza un servidor ya encendido: podría ser la API de desarrollo sobre otra base de datos.
+      // Si el puerto está ocupado, Playwright se detiene en vez de escribir datos de prueba donde no debe.
+      reuseExistingServer: false,
       timeout: 60_000,
       env: {
         NODE_ENV: 'development',
+        HOST: '127.0.0.1', // secreto JWT de pruebas público: solo accesible desde este equipo
         PORT: new URL(API).port,
         DATABASE_URL: BASE_DATOS,
         JWT_SECRETO: 'e2e-secreto-de-pruebas-de-sistema-0123456789',
@@ -69,7 +72,7 @@ module.exports = defineConfig({
     {
       command: 'node soporte/servidor-web.js',
       url: WEB,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       env: { PUERTO_WEB: new URL(WEB).port },
     },
   ] : undefined,

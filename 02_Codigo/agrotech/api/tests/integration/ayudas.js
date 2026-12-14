@@ -59,7 +59,8 @@ function crearAyudas(app) {
 }
 
 /** Evento «transaction.updated» firmado como lo hace Wompi (docs.wompi.co → Eventos). */
-function eventoWompi({ id = `tx-${crypto.randomUUID()}`, status, reference, amount, secreto, environment = 'test', timestamp = 1760000000, metodo = 'CARD' }) {
+// AT-05-001: el timestamp va firmado y el servidor rechaza los eventos fuera de su tolerancia; por defecto, el actual.
+function eventoWompi({ id = `tx-${crypto.randomUUID()}`, status, reference, amount, secreto, environment = 'test', timestamp = Math.floor(Date.now() / 1000), metodo = 'CARD' }) {
   const data = { transaction: { id, status, reference, amount_in_cents: amount, payment_method_type: metodo, currency: 'COP' } };
   const properties = ['transaction.id', 'transaction.status', 'transaction.amount_in_cents'];
   const valores = [id, status, amount].join('');

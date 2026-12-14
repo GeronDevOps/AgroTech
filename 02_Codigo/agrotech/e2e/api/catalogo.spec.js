@@ -23,6 +23,10 @@ test.describe('CU-02 / CU-03 / CU-10 · Inventario y catálogo', () => {
     const comprador = await crearCuenta(request);
     const url = 'productos?municipio=%C3%81brego&pagina=1&tamano=20';
 
+    // DISC-02: una ronda de calentamiento sin medir (conexiones nuevas, JIT y planes de consulta en frío). El umbral
+    // de 500 ms no cambia: se mide el régimen estable que pide RNF-01, no el arranque en frío.
+    await Promise.all(Array.from({ length: 10 }, () => request.get(url, { headers: auth(comprador.token) })));
+
     const tiempos = [];
     let bytes = 0;
     for (let ronda = 0; ronda < 10; ronda += 1) {

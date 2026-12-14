@@ -34,7 +34,7 @@ const RESTRICCION_A_CAMPO = { uq_usuario_correo: 'correo', uq_usuario_telefono: 
  * @param {{firmar: Function}} deps.tokens
  * @param {{intentosMaximos: number, minutosBloqueo: number, versionAvisoPrivacidad: string}} deps.politica
  */
-function createAuthService({ authRepository, hasher, tokens, politica, correo, recuperacion = { minutosVigencia: 15, intentosMaximos: 3, segundosEntreEnvios: 60 } }) {
+function createAuthService({ authRepository, hasher, tokens, politica, correo, eventos, recuperacion = { minutosVigencia: 15, intentosMaximos: 3, segundosEntreEnvios: 60 } }) {
   // Hash de relleno: si el usuario no existe se compara igual, para que el tiempo de
   // respuesta no revele qué correos o celulares están registrados.
   const correoSaliente = correo;
@@ -184,6 +184,8 @@ function createAuthService({ authRepository, hasher, tokens, politica, correo, r
         return { usuario: await authRepository.cambiarContrasena(db, { idUsuario: usuario.id_usuario, idRecuperacion: vigente.id_recuperacion, contrasenaHash }) };
       });
       if (r.error) throw r.error;
+      // SEG-01: las conexiones de tiempo real abiertas con la sesión anterior se cierran de inmediato.
+      if (eventos) eventos.emit('cuenta_cerrada', { idUsuario: usuario.id_usuario });
       return { mensaje: 'Contraseña cambiada. Por seguridad se cerraron las sesiones abiertas en otros teléfonos.', ...sesionPara(r.usuario) };
     },
 

@@ -9,6 +9,8 @@ const {
 const { registrarBitacora } = require('../../utils/bitacora');
 
 const TAMANO_PAGINA = 30;
+/** SEG-22: máximo de NUMERIC(12,2) (pedido.total, detalle_pedido.subtotal, pago.monto). */
+const IMPORTE_MAXIMO = 9_999_999_999.99;
 const ACTIVOS = ['PENDIENTE', 'ACEPTADO', 'EN_CAMINO'];
 
 /** CU-15 paso 3: acciones disponibles para quien consulta el pedido. */
@@ -98,6 +100,16 @@ function createPedidosService({ pool, pedidosRepository: repo, eventos }) {
           const p = porId.get(it.idProducto);
           if (!grupos.has(p.id_productor)) grupos.set(p.id_productor, []);
           grupos.get(p.id_productor).push({ ...it, precio: Number(p.precio) });
+        }
+        // SEG-22: el total y cada subtotal deben caber en NUMERIC(12,2); si no, es un dato inválido (400) que la app
+        // muestra y no reintenta, no un error interno.
+        for (const lineas of grupos.values()) {
+          const total = redondear(lineas.reduce((s, l) => s + l.cantidad * l.precio, 0));
+          if (total > IMPORTE_MAXIMO) {
+            throw errores.datosInvalidos('El valor del pedido supera el máximo permitido. Reduzca las cantidades.', {
+              motivo: 'IMPORTE_EXCEDIDO', maximo: IMPORTE_MAXIMO,
+            });
+          }
         }
         for (const [idProductor, lineas] of grupos) {
           const total = redondear(lineas.reduce((s, l) => s + l.cantidad * l.precio, 0));

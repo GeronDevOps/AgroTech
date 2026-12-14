@@ -75,6 +75,16 @@ describe('POST /api/v1/pedidos (CU-04)', () => {
     expect((await pool.query('SELECT count(*)::int AS n FROM pedido')).rows[0].n).toBe(0);
   });
 
+  test('SEG-22: un total que no cabe en NUMERIC(12,2) responde 400 IMPORTE_EXCEDIDO (no 500) y no crea nada', async () => {
+    // Precio y stock en sus máximos validados: 200 × 50.000.000 = 10.000.000.000 > 9.999.999.999,99.
+    const caro = await producto(rosa.token, { nombre: 'Lote ganadero', categoria: 'OTROS', unidad: 'unidad', precio: 50_000_000, stock: 100_000 });
+    const res = await confirmar(andres.token, uuid(), { items: [{ idProducto: caro.id, cantidad: 200 }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({ codigo: 'DATOS_INVALIDOS', detalles: { motivo: 'IMPORTE_EXCEDIDO' } });
+    expect(await stock(caro.id)).toBe(100_000);
+    expect((await pool.query('SELECT count(*)::int AS n FROM pedido')).rows[0].n).toBe(0);
+  });
+
   test('CP-07: dos consumidores compran las últimas unidades al mismo tiempo: uno gana, el stock nunca es negativo', async () => {
     const cuerpo = { items: [{ idProducto: mora.id, cantidad: 4 }] };
     const [a, b] = await Promise.all([confirmar(andres.token, uuid(), cuerpo), confirmar(maria.token, uuid(), cuerpo)]);

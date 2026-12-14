@@ -6,7 +6,7 @@
 | Versión probada | AgroTech 1.1.1 · Jest sobre el commit `2d85ae6` («refactor: revisión integral, corrección ERR-14 a ERR-17 y puesta a punto pre-entrega») · Jest de las suites modificadas y Playwright E2E sobre `56c7134` (`2d85ae6` + cierre de HALL-02 a HALL-06) |
 | Plan de referencia | [PLAN_Y_DISENO_PRUEBAS.md](PLAN_Y_DISENO_PRUEBAS.md) |
 | Actividades del cronograma | 6.1 Pruebas del sistema y de aceptación (67 %) · 6.7 Revisión integral (100 %) · 6.8 Plan, informe y presupuesto (50 %) · 6.9 Ejecución E2E (ejecutada el 18/11, adelantada respecto al 20/11) |
-| Evidencias | [`evidencias/`](evidencias/) (salidas de Jest, cobertura y Playwright del 18/11) · [INFORME_PRUEBAS_SISTEMA.md](INFORME_PRUEBAS_SISTEMA.md) · [BANCO_PRUEBAS.md](BANCO_PRUEBAS.md) · `e2e/resultados/` e `e2e/informe-html/` (se generan al ejecutar Playwright) |
+| Evidencias | Las salidas de Jest, cobertura y Playwright del 18/11 se conservan en el archivo interno del proyecto (no se publican en este repositorio) · [INFORME_PRUEBAS_SISTEMA.md](INFORME_PRUEBAS_SISTEMA.md) · [BANCO_PRUEBAS.md](BANCO_PRUEBAS.md) · `e2e/resultados/` e `e2e/informe-html/` (se generan al ejecutar Playwright) |
 
 ## 1. Resumen ejecutivo
 

@@ -3,12 +3,23 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { BotonGrande } from '../../componentes/BotonGrande';
+import { Icono } from '../../componentes/Icono';
 import { IndicadorConexion } from '../../componentes/IndicadorConexion';
 import { API_URL, api } from '../../api/cliente';
 import { diagnosticoServidor } from '../../api/servidor';
-import { colores, espacio, texto } from '../../tema/tema';
+import { colores, espacio, grosor, inclinacionTablilla, medida, radio, tamanoIcono, tipo } from '../../tema/tema';
 
-/** Bienvenida: punto de entrada sin sesión. */
+const PUNTOS = [
+  { icono: 'productor', texto: 'El productor publica su cosecha con foto, precio y cantidad.' },
+  { icono: 'carrito', texto: 'Usted elige, pide y acuerda la entrega por el chat.' },
+  { icono: 'seguro', texto: 'Paga contra entrega o en línea, sin intermediarios.' },
+];
+
+/**
+ * Bienvenida: punto de entrada sin sesión.
+ * Marca en Bricolage sobre la tablilla de maíz (el elemento memorable del sistema), cómo funciona en tres líneas y dos
+ * acciones: iniciar sesión (primaria) y crear cuenta.
+ */
 export default function Bienvenida() {
   const router = useRouter();
 
@@ -18,12 +29,29 @@ export default function Bienvenida() {
         <View style={styles.fila}>
           <IndicadorConexion />
         </View>
-        <Text style={styles.icono} importantForAccessibility="no">🌱</Text>
-        <Text style={styles.marca} accessibilityRole="header">AgroTech</Text>
-        <Text style={styles.lema}>Vende tu cosecha directo, sin intermediarios.</Text>
+        <View style={styles.marcaBloque}>
+          <View style={styles.sello}>
+            <Icono nombre="brote" tamano={tamanoIcono.xl} color={colores.textoSobrePrimario} />
+          </View>
+          <Text style={styles.marca} accessibilityRole="header">AgroTech</Text>
+          <View style={styles.tablilla}>
+            <Text style={styles.lema}>Vende tu cosecha directo, sin intermediarios.</Text>
+          </View>
+        </View>
 
-        <BotonGrande titulo="Iniciar sesión" onPress={() => router.push('/iniciar-sesion')} />
-        <BotonGrande titulo="Crear cuenta" variante="secundario" onPress={() => router.push('/registro')} />
+        <View style={styles.puntos}>
+          {PUNTOS.map((p) => (
+            <View key={p.icono} style={styles.punto}>
+              <View style={styles.puntoIcono}><Icono nombre={p.icono} tamano={tamanoIcono.m} color={colores.primarioOscuro} /></View>
+              <Text style={styles.puntoTexto}>{p.texto}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.acciones}>
+          <BotonGrande titulo="Iniciar sesión" onPress={() => router.push('/iniciar-sesion')} />
+          <BotonGrande titulo="Crear cuenta" variante="secundario" onPress={() => router.push('/registro')} />
+        </View>
 
         {__DEV__ ? <EstadoServidor /> : null}
       </ScrollView>
@@ -56,10 +84,30 @@ function EstadoServidor() {
 
 const styles = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.l, paddingBottom: espacio.xl },
+  contenido: { padding: espacio.l, paddingBottom: espacio.xl, gap: espacio.l, width: '100%', maxWidth: medida.contenidoMax / 2, alignSelf: 'center' },
   fila: { flexDirection: 'row', justifyContent: 'flex-end' },
-  icono: { fontSize: 56, textAlign: 'center', marginTop: espacio.xl },
-  marca: { fontSize: 40, fontWeight: '800', color: colores.primario, textAlign: 'center' },
-  lema: { fontSize: texto.base, color: colores.textoSecundario, textAlign: 'center', marginVertical: espacio.l },
-  servidor: { fontSize: texto.pequeno, color: colores.textoSecundario, marginTop: espacio.xl, textAlign: 'center' },
+  marcaBloque: { alignItems: 'center', gap: espacio.m, marginTop: espacio.l },
+  sello: {
+    width: medida.circuloVacio + espacio.l, height: medida.circuloVacio + espacio.l, borderRadius: radio.pastilla,
+    backgroundColor: colores.primario, alignItems: 'center', justifyContent: 'center',
+  },
+  marca: { ...tipo.grande, color: colores.primario, textAlign: 'center', fontSize: tipo.precio.fontSize + espacio.s, lineHeight: tipo.precio.lineHeight + espacio.s },
+  tablilla: {
+    backgroundColor: colores.maiz, borderRadius: radio.tablilla, paddingHorizontal: espacio.m, paddingVertical: espacio.s,
+    transform: [{ rotate: inclinacionTablilla }],
+  },
+  lema: { ...tipo.cuerpoFuerte, textAlign: 'center' },
+  puntos: {
+    gap: espacio.m, padding: espacio.m, backgroundColor: colores.superficie, borderRadius: radio.tarjeta,
+    borderWidth: grosor.fino, borderColor: colores.divisor,
+  },
+  // Con letra grande el texto pasa debajo del icono en vez de cortar las palabras largas («intermediarios»).
+  punto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espacio.m },
+  puntoIcono: {
+    width: medida.avatar, height: medida.avatar, borderRadius: radio.pastilla, backgroundColor: colores.fondo,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  puntoTexto: { ...tipo.cuerpo, flexGrow: 1, flexShrink: 1, flexBasis: medida.columnaTexto, minWidth: 0 },
+  acciones: { gap: espacio.xs },
+  servidor: { ...tipo.pequeno, textAlign: 'center' },
 });

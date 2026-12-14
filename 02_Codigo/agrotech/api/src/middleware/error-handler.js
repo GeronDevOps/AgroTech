@@ -11,6 +11,8 @@ const PG = {
   '23503': (e) => errores.datosInvalidos('Referencia a un registro inexistente.', { restriccion: e.constraint }),
   '23514': (e) => errores.conflicto('RESTRICCION_INCUMPLIDA', 'La operación incumple una regla de los datos.', { restriccion: e.constraint }),
   '22P02': () => errores.datosInvalidos('Formato de dato inválido.'),
+  // SEG-22: un importe o cantidad que no cabe en NUMERIC(12,2) es un dato inválido, no un error interno.
+  '22003': () => errores.datosInvalidos('Un valor numérico supera el máximo permitido.', { motivo: 'FUERA_DE_RANGO' }),
   P0001: (e) => errores.conflicto('TRANSICION_NO_PERMITIDA', e.message), // disparador de estados del pedido
 };
 

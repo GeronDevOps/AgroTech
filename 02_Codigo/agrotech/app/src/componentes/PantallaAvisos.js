@@ -3,12 +3,20 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'rea
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Aviso } from './Aviso';
 import { BotonGrande } from './BotonGrande';
+import { CargarMas } from './CargarMas';
+import { usePaginado } from '../hooks/usePaginado';
 import { api } from '../api/cliente';
 import { useBase } from '../hooks/useBase';
 import { useTiempoReal } from '../tiempoReal/TiempoRealContext';
 import { fechaCorta } from './TarjetaPedido';
 import { mensajeDeError } from '../validacion/cuenta';
-import { colores, espacio, texto } from '../tema/tema';
+import { textoDeAviso } from '../utilidades/formato';
+import { EstadoVacio } from './EstadoVacio';
+import { Icono } from './Icono';
+import { colores, espacio, grosor, medida, movimiento, radio, tamanoIcono, tipo } from '../tema/tema';
+
+// El id de pedido de un aviso solo puede formar la ruta del pedido (mismo criterio que los avisos push, O-1).
+const ID_SEGURO = /^[A-Za-z0-9-]{1,64}$/;
 
 /**
  * CU-16 A1/A3 · Bandeja interna de avisos (RF-16): lo que llegó por push o mientras no había permiso.
@@ -18,28 +26,29 @@ export function PantallaAvisos() {
   const router = useRouter();
   const base = useBase();
   const { versionNotificaciones } = useTiempoReal();
-  const [lista, setLista] = useState(null);
   const [error, setError] = useState(null);
-  const [cargando, setCargando] = useState(false);
+  // R-29: la API entrega de a 30 avisos.
+  const pedir = useCallback(async (pagina) => {
+    const r = await api.notificaciones(pagina);
+    if (pagina === 1 && r.sinLeer) api.marcarNotificacionesLeidas().catch(() => {});
+    return { items: r.notificaciones, hayMas: r.hayMas };
+  }, []);
+  const { items: lista, hayMas, cargando, cargandoMas, recargar, cargarMas } = usePaginado(pedir);
 
   const cargar = useCallback(async () => {
-    setCargando(true);
     try {
-      const r = await api.notificaciones();
-      setLista(r.notificaciones);
+      await recargar();
       setError(null);
-      if (r.sinLeer) api.marcarNotificacionesLeidas().catch(() => {});
     } catch (err) {
       setError(mensajeDeError(err));
-    } finally {
-      setCargando(false);
     }
-  }, []);
+  }, [recargar]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- versionNotificaciones solo dispara la recarga
   useFocusEffect(useCallback(() => { cargar(); }, [cargar, versionNotificaciones]));
 
   const abrir = (n) => {
-    if (n.datos && n.datos.idPedido) router.push(`${base}/${n.datos.abrir === 'CHAT' ? 'chat' : 'pedido'}/${n.datos.idPedido}`);
+    const id = n.datos && n.datos.idPedido;
+    if (typeof id === 'string' && ID_SEGURO.test(id)) router.push(`${base}/${n.datos.abrir === 'CHAT' ? 'chat' : 'pedido'}/${id}`);
     else if (n.datos && n.datos.idReporte) router.push(`${base}/reportes`);
   };
 
@@ -51,41 +60,69 @@ export function PantallaAvisos() {
       keyExtractor={(n) => n.id}
       refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} colors={[colores.primario]} />}
       ListHeaderComponent={error ? <Aviso tipo="sinSenal" mensaje={error} /> : null}
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${item.leida ? '' : 'Nuevo. '}${item.titulo}. ${item.cuerpo}`}
-          onPress={() => abrir(item)}
-          style={({ pressed }) => [styles.tarjeta, !item.leida && styles.noLeida, pressed && { opacity: 0.8 }]}
-        >
-          <View style={styles.fila}>
-            <Text style={styles.titulo}>{item.titulo}</Text>
-            <Text style={styles.fecha}>{fechaCorta(item.fecha)}</Text>
-          </View>
-          <Text style={styles.cuerpo}>{item.cuerpo}</Text>
-        </Pressable>
-      )}
+      renderItem={({ item }) => {
+        const abre = item.datos && (item.datos.idPedido || item.datos.idReporte);
+        const titulo = textoDeAviso(item.titulo);
+        const cuerpo = textoDeAviso(item.cuerpo);
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.leida ? '' : 'Nuevo. '}${titulo}. ${cuerpo}`}
+            onPress={() => abrir(item)}
+            style={({ pressed }) => [styles.tarjeta, !item.leida && styles.noLeida, pressed && styles.presionada]}
+          >
+            <View style={[styles.icono, !item.leida && styles.iconoNuevo]}>
+              <Icono nombre={iconoDe(item)} tamano={tamanoIcono.m} color={item.leida ? colores.textoSecundario : colores.textoSobrePrimario} />
+            </View>
+            <View style={styles.cuerpoBloque}>
+              <View style={styles.fila}>
+                <Text style={[styles.titulo, !item.leida && styles.tituloNuevo]}>{titulo}</Text>
+                <Text style={styles.fecha}>{fechaCorta(item.fecha)}</Text>
+              </View>
+              <Text style={styles.cuerpo}>{cuerpo}</Text>
+            </View>
+            {abre ? <Icono nombre="siguiente" tamano={tamanoIcono.m} color={colores.textoSecundario} /> : null}
+          </Pressable>
+        );
+      }}
+      ListFooterComponent={<CargarMas hayMas={hayMas} cargando={cargandoMas} onPress={() => cargarMas().catch((err) => setError(mensajeDeError(err)))} />}
       ListEmptyComponent={lista ? (
-        <View style={styles.vacio} testID="avisos-vacio">
-          <Text style={styles.vacioIcono} importantForAccessibility="no">🔔</Text>
-          <Text style={styles.vacioTexto}>No tiene avisos todavía.</Text>
-          <BotonGrande titulo="Volver" variante="secundario" onPress={() => router.back()} />
-        </View>
+        <EstadoVacio testID="avisos-vacio" icono="avisos" titulo="No tiene avisos todavía." mensaje="Aquí verá los cambios de sus pedidos, los mensajes nuevos y las respuestas a sus reportes.">
+          <BotonGrande titulo="Volver" icono="atras" variante="secundario" onPress={() => router.back()} />
+        </EstadoVacio>
       ) : null}
     />
   );
 }
 
+/** Icono según lo que abre el aviso: chat, pedido, reporte o un aviso general. */
+function iconoDe(n) {
+  const d = n.datos || {};
+  if (d.abrir === 'CHAT') return 'mensajes';
+  if (d.idPedido) return 'pedidos';
+  if (d.idReporte) return 'reportar';
+  return 'avisos';
+}
+
 const styles = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colores.fondo },
-  lista: { padding: espacio.m },
-  tarjeta: { borderWidth: 1, borderColor: colores.borde, borderRadius: 12, padding: espacio.m, marginBottom: espacio.s },
-  noLeida: { borderWidth: 2, borderColor: colores.primario, backgroundColor: colores.primarioClaro },
-  fila: { flexDirection: 'row', justifyContent: 'space-between', gap: espacio.s },
-  titulo: { fontSize: texto.base, fontWeight: '800', color: colores.texto, flex: 1 },
-  fecha: { fontSize: 12, color: colores.textoSecundario },
-  cuerpo: { fontSize: texto.pequeno, color: colores.texto, marginTop: espacio.xs },
-  vacio: { alignItems: 'center', padding: espacio.xl },
-  vacioIcono: { fontSize: 48 },
-  vacioTexto: { fontSize: texto.base, color: colores.textoSecundario, marginVertical: espacio.s },
+  lista: { padding: espacio.m, gap: espacio.s, width: '100%', maxWidth: medida.contenidoMax, alignSelf: 'center' },
+  tarjeta: {
+    flexDirection: 'row', alignItems: 'center', gap: espacio.m, borderWidth: grosor.fino, borderColor: colores.divisor,
+    borderRadius: radio.tarjeta, padding: espacio.m, backgroundColor: colores.fondo,
+  },
+  // No leído: fondo brote, borde verde y título fuerte, además de «Nuevo» para el lector de pantalla.
+  noLeida: { borderWidth: grosor.control, borderColor: colores.primario, backgroundColor: colores.primarioClaro },
+  presionada: { opacity: movimiento.opacidadPresionado },
+  icono: {
+    width: medida.avatar, height: medida.avatar, borderRadius: radio.pastilla, backgroundColor: colores.superficie,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  iconoNuevo: { backgroundColor: colores.primario },
+  cuerpoBloque: { flex: 1, gap: espacio.xxs },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: espacio.s },
+  titulo: { ...tipo.cuerpo, flexShrink: 1 },
+  tituloNuevo: { ...tipo.cuerpoFuerte },
+  fecha: { ...tipo.pequeno },
+  cuerpo: { ...tipo.pequeno, color: colores.texto },
 });

@@ -142,6 +142,11 @@ function createPrivacidadService({ pool, almacenFotos, correo, perfilRepository,
      * Sin pedidos en curso se ejecuta enseguida (COMPLETADA); con pedidos en curso queda APLAZADA (A1).
      */
     async solicitarSupresion({ usuario, body = {} }) {
+      // SEG-04: una cuenta de administrador no se anonimiza a sí misma (dejaría el panel sin responsable, igual que
+      // no se puede suspender a un administrador). Su baja la tramita la asociación.
+      if (usuario.rol === 'ADMINISTRADOR') {
+        throw errores.sinPermiso('Una cuenta de administrador no puede suprimirse desde la aplicación. Solicítelo a la asociación.');
+      }
       if (body.confirmar !== true) {
         throw errores.datosInvalidos('Confirme que leyó las consecuencias de suprimir sus datos.', { consecuencias: CONSECUENCIAS });
       }

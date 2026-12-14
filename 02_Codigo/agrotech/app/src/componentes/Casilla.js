@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colores, espacio, texto, toque } from '../tema/tema';
+import { Icono } from './Icono';
+import { colores, espacio, grosor, medida, radio, tamanoIcono, tipo, toque } from '../tema/tema';
 
-/** Casilla de verificación grande: toda la fila es tocable (≥ 48 dp). */
+/** Casilla de verificación grande: toda la fila es tocable (≥ 48 dp). Marcada: cuadro verde con la marca blanca. */
 export function Casilla({ marcada, onCambiar, etiqueta, error, children, testID }) {
   return (
     <View style={styles.contenedor}>
@@ -14,7 +15,7 @@ export function Casilla({ marcada, onCambiar, etiqueta, error, children, testID 
         testID={testID}
       >
         <View style={[styles.cuadro, marcada && styles.cuadroMarcado, error && styles.cuadroError]}>
-          {marcada ? <Text style={styles.chulo}>✓</Text> : null}
+          {marcada ? <Icono nombre="aceptar" tamano={tamanoIcono.m} color={colores.textoSobrePrimario} /> : null}
         </View>
         <Text style={styles.etiqueta}>{etiqueta}</Text>
       </Pressable>
@@ -26,14 +27,13 @@ export function Casilla({ marcada, onCambiar, etiqueta, error, children, testID 
 
 const styles = StyleSheet.create({
   contenedor: { marginBottom: espacio.m },
-  fila: { flexDirection: 'row', alignItems: 'center', minHeight: toque.minimo },
+  fila: { flexDirection: 'row', alignItems: 'center', minHeight: toque.minimo, gap: espacio.m },
   cuadro: {
-    width: 32, height: 32, borderRadius: 6, borderWidth: 2, borderColor: colores.borde,
-    alignItems: 'center', justifyContent: 'center', marginRight: espacio.m,
+    width: medida.marcaCasilla, height: medida.marcaCasilla, borderRadius: radio.tablilla + espacio.xxs,
+    borderWidth: grosor.control, borderColor: colores.borde, alignItems: 'center', justifyContent: 'center',
   },
   cuadroMarcado: { backgroundColor: colores.primario, borderColor: colores.primario },
   cuadroError: { borderColor: colores.error },
-  chulo: { color: '#FFFFFF', fontSize: texto.base, fontWeight: '800' },
-  etiqueta: { flex: 1, fontSize: texto.base, color: colores.texto },
-  error: { fontSize: texto.pequeno, color: colores.error, fontWeight: '600', marginTop: espacio.xs },
+  etiqueta: { ...tipo.cuerpo, flex: 1 },
+  error: { ...tipo.pequenoFuerte, color: colores.errorTexto, marginTop: espacio.xs },
 });

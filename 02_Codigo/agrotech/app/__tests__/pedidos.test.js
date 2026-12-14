@@ -5,6 +5,10 @@ import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { establecerToken } from '../src/api/cliente';
 import { apiFalsa, productoApi, sesionDe, usuarioAndres, usuarioRosa } from './apiFalsa';
+import { olvidarPagoEnCurso, recordarPagoEnCurso } from '../src/pagos/resultadoPago';
+import { guardarMeta } from '../src/local/baseLocal';
+import * as Linking from 'expo-linking';
+import { reiniciarUrlInicialParaPruebas } from '../src/pagos/useRetornoPagoEnFrio';
 
 const CLAVE_1 = 'aaaaaaaa-0000-4000-8000-000000000001';
 const CLAVE_2 = 'aaaaaaaa-0000-4000-8000-000000000002';
@@ -49,9 +53,9 @@ const confirmaciones = (llamadas) => llamadas.filter((l) => l.clave === 'POST /p
 /** Agrega `cantidad` del producto abierto y entra al carrito. */
 async function agregarYVerCarrito(cantidad) {
   await fireEvent.changeText(await screen.findByLabelText('¿Cuántos bultos?'), String(cantidad));
-  await pulsar('🛒 Agregar al carrito');
+  await pulsar('Agregar al carrito');
   expect(await screen.findByTestId('aviso-agregado')).toHaveTextContent(/Agregó/);
-  await pulsar('🛒 Ver carrito');
+  await pulsar('Ver carrito');
 }
 
 async function llenarEntrega() {
@@ -94,7 +98,7 @@ describe('CU-04 · Carrito y confirmar pedido (AGRO-8)', () => {
   test('no deja agregar más de lo disponible', async () => {
     await abrirComo(usuarioAndres, '/consumidor/producto/p-papa', { 'GET /productos/p-papa': () => [200, { producto: papa }] });
     await fireEvent.changeText(await screen.findByLabelText('¿Cuántos bultos?'), '25');
-    await pulsar('🛒 Agregar al carrito');
+    await pulsar('Agregar al carrito');
     expect(screen.getByText('Solo hay 20 bultos disponibles.')).toBeTruthy();
     expect(screen.queryByTestId('aviso-agregado')).toBeNull();
   });
@@ -168,15 +172,15 @@ describe('CU-04 · Carrito y confirmar pedido (AGRO-8)', () => {
       'GET /pedidos?estado=activos': () => [200, { pedidos: [pedidoApi(), pedidoApi({ id: 'ped-2', productor: { id: 'u-luis', nombre: 'Luis M.', municipio: 'Ábrego' } })] }],
     });
     await fireEvent.changeText(await screen.findByLabelText('¿Cuántos bultos?'), '1');
-    await pulsar('🛒 Agregar al carrito');
+    await pulsar('Agregar al carrito');
     await act(async () => router.push('/consumidor/producto/p-cebolla'));
     await fireEvent.changeText(await screen.findByLabelText('¿Cuántos kilos?'), '5');
-    await pulsar('🛒 Agregar al carrito');
-    await pulsar('🛒 Ver carrito');
+    await pulsar('Agregar al carrito');
+    await pulsar('Ver carrito');
 
     expect(await screen.findByText(/se crea un pedido para cada uno/)).toBeTruthy();
-    expect(screen.getByText('Pedido 1 · Rosa P.')).toBeTruthy();
-    expect(screen.getByText('Pedido 2 · Luis M.')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Pedido 1 de Rosa P.' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Pedido 2 de Luis M.' })).toBeTruthy();
     await llenarEntrega();
     await pulsar('Confirmar pedido');
 
@@ -204,7 +208,7 @@ describe('CU-15 · Mis pedidos del consumidor (AGRO-9)', () => {
     await waitFor(() => expect(app.getPathname()).toBe('/consumidor/pedido/ped-1a2b3c4d'));
     expect(await screen.findByLabelText('Estado: En camino, paso 3 de 4')).toBeTruthy();
     expect(screen.getByText('Historial')).toBeTruthy();
-    expect(screen.getAllByText(/· ✔ Aceptado$/)).toHaveLength(1);
+    expect(screen.getAllByLabelText(/^Aceptado, \d{2}\/\d{2} \d{2}:\d{2}$/)).toHaveLength(1);
   });
 
   test('sin pedidos activos muestra el mensaje vacío', async () => {
@@ -216,22 +220,164 @@ describe('CU-15 · Mis pedidos del consumidor (AGRO-9)', () => {
 describe('CU-22 · Pago en línea con Wompi (AGRO-21)', () => {
   const enLinea = (estadoPago) => pedidoApi({ metodoPago: 'EN_LINEA', estadoPago });
 
-  test('CP-18: abre el checkout firmado por el servidor y, al volver, muestra el pago aprobado', async () => {
+  // AT-05-001: al volver del checkout la app pide la consulta activa al backend (POST /pagos/pedidos/{id}/verificar).
+  const verificado = (estadoPago, extra = {}) => [200, {
+    consultado: true, estadoPago, metodoPago: 'EN_LINEA', pago: { referencia: 'AGT-1', estado: 'PENDIENTE' }, ...extra,
+  }];
+
+  test('CP-18: abre el checkout firmado por el servidor y, al volver, el backend verifica y muestra el pago aprobado', async () => {
     let estadoPago = 'PENDIENTE';
     const app = await abrirComo(usuarioAndres, '/consumidor/pedido/ped-1a2b3c4d', {
       'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: enLinea(estadoPago) }],
-      'POST /pedidos/ped-1a2b3c4d/pago': () => {
-        estadoPago = 'APROBADO'; // el evento firmado llega al servidor mientras el usuario paga
-        return [201, { pago: { referencia: 'AGT-1', estado: 'PENDIENTE' }, urlCheckout: 'https://checkout.wompi.co/p/?reference=AGT-1' }];
+      'POST /pedidos/ped-1a2b3c4d/pago': () => [201, { pago: { referencia: 'AGT-1', estado: 'PENDIENTE' }, urlCheckout: 'https://checkout.wompi.co/p/?reference=AGT-1' }],
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => {
+        estadoPago = 'APROBADO'; // el backend consultó a Wompi
+        return verificado('APROBADO');
       },
     });
     await pulsar('Pagar en línea');
-    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith('https://checkout.wompi.co/p/?reference=AGT-1', 'agrotech://pago');
+    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith('https://checkout.wompi.co/p/?reference=AGT-1', 'agrotech://consumidor/pago');
     expect(await screen.findByText(/Pago aprobado/)).toBeTruthy();
     expect(screen.getByTestId('estado-pago')).toHaveTextContent(/Pagado en línea/);
+    // AT-07-001: la tarjeta verde de pago aprobado sale del estado que devuelve el servidor.
+    expect(screen.getByTestId('tarjeta-pago-aprobado')).toHaveTextContent(/Pago en línea aprobado/);
     expect(screen.queryByRole('button', { name: 'Pagar en línea' })).toBeNull();
     // La app no envía montos: el valor lo calcula el servidor (RF-21).
     expect(app.llamadas.find((l) => l.clave === 'POST /pedidos/ped-1a2b3c4d/pago').cuerpo).toBeUndefined();
+    // El id del enlace de retorno (agrotech://consumidor/pago?id=tx-1) solo viaja al backend para la consulta.
+    expect(app.llamadas.find((l) => l.clave === 'POST /pagos/pedidos/ped-1a2b3c4d/verificar').cuerpo).toEqual({ idTransaccion: 'tx-1' });
+  });
+
+  test('AT-05-001: la app no decide con el enlace; si el backend dice rechazado, muestra rechazado', async () => {
+    WebBrowser.openAuthSessionAsync.mockResolvedValueOnce({ type: 'success', url: 'agrotech://consumidor/pago?id=tx-1&status=APPROVED' });
+    let estadoPago = 'PENDIENTE';
+    await abrirComo(usuarioAndres, '/consumidor/pedido/ped-1a2b3c4d', {
+      'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: enLinea(estadoPago) }],
+      'POST /pedidos/ped-1a2b3c4d/pago': () => [201, { pago: { referencia: 'AGT-1' }, urlCheckout: 'https://checkout.wompi.co/p/?x' }],
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => { estadoPago = 'RECHAZADO'; return verificado('RECHAZADO'); },
+    });
+    await pulsar('Pagar en línea');
+    expect(await screen.findByText(/El pago fue rechazado/)).toBeTruthy();
+    expect(screen.queryByText(/Pago aprobado/)).toBeNull();
+    // El enlace decía APPROVED, pero el servidor dijo rechazado: no aparece la tarjeta de aprobado.
+    expect(screen.queryByTestId('tarjeta-pago-aprobado')).toBeNull();
+  });
+
+  test('AT-05-001: si se cerró el navegador sin pagar, verifica sin id y deja el pago pendiente con «Verificar pago»', async () => {
+    WebBrowser.openAuthSessionAsync.mockResolvedValueOnce({ type: 'cancel' });
+    const app = await abrirComo(usuarioAndres, '/consumidor/pedido/ped-1a2b3c4d', {
+      'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: enLinea('PENDIENTE') }],
+      'POST /pedidos/ped-1a2b3c4d/pago': () => [201, { pago: { referencia: 'AGT-1' }, urlCheckout: 'https://checkout.wompi.co/p/?x' }],
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => verificado('PENDIENTE', { consultado: false }),
+    });
+    await pulsar('Pagar en línea');
+    expect(await screen.findByText(/Todavía no hay respuesta del pago/)).toBeTruthy();
+    const verificaciones = app.llamadas.filter((l) => l.clave === 'POST /pagos/pedidos/ped-1a2b3c4d/verificar');
+    expect(verificaciones).toHaveLength(1);
+    expect(verificaciones[0].cuerpo).toEqual({});
+  });
+
+  test('ERR-46: si el resultado llega después de verificar, el aviso pasa al estado que da el servidor', async () => {
+    // En la web la ventana del pago se da por cerrada al abrirla (COOP) y se verifica antes de decidir; en el teléfono
+    // el evento de Wompi también puede llegar después de la consulta. El aviso no puede quedarse en «pendiente».
+    WebBrowser.openAuthSessionAsync.mockResolvedValueOnce({ type: 'dismiss' });
+    let estadoPago = 'PENDIENTE';
+    await abrirComo(usuarioAndres, '/consumidor/pedido/ped-1a2b3c4d', {
+      'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: enLinea(estadoPago) }],
+      'POST /pedidos/ped-1a2b3c4d/pago': () => [201, { pago: { referencia: 'AGT-1' }, urlCheckout: 'https://checkout.wompi.co/p/?x' }],
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => verificado('PENDIENTE', { consultado: false, motivo: 'SIN_TRANSACCION' }),
+    });
+    await pulsar('Pagar en línea');
+    expect(await screen.findByText(/Todavía no hay respuesta del pago/)).toBeTruthy();
+    // Llega el evento firmado: el servidor ya dice rechazado y avisa por tiempo real; la pantalla se recarga.
+    estadoPago = 'RECHAZADO';
+    await waitFor(() => expect(global.__ws.autenticadas().length).toBeGreaterThan(0));
+    await act(async () => { global.__ws.emitir({ tipo: 'pedido_actualizado', idPedido: 'ped-1a2b3c4d' }); });
+    expect(await screen.findByText(/El pago fue rechazado/)).toBeTruthy();
+    expect(screen.queryByText(/Todavía no hay respuesta del pago/)).toBeNull();
+    expect(screen.getByText('El pago no pasó')).toBeTruthy();
+  });
+
+  test('ERR-46: si el servidor ya tiene el resultado al recargar tras verificar, no se muestra «pendiente»', async () => {
+    WebBrowser.openAuthSessionAsync.mockResolvedValueOnce({ type: 'dismiss' });
+    let estadoPago = 'PENDIENTE';
+    await abrirComo(usuarioAndres, '/consumidor/pedido/ped-1a2b3c4d', {
+      'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: enLinea(estadoPago) }],
+      'POST /pedidos/ped-1a2b3c4d/pago': () => [201, { pago: { referencia: 'AGT-1' }, urlCheckout: 'https://checkout.wompi.co/p/?x' }],
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => {
+        estadoPago = 'APROBADO'; // el evento llegó justo después de responder la consulta
+        return verificado('PENDIENTE', { consultado: false });
+      },
+    });
+    await pulsar('Pagar en línea');
+    expect(await screen.findByText(/Pago aprobado/)).toBeTruthy();
+    expect(screen.queryByText(/Todavía no hay respuesta del pago/)).toBeNull();
+    expect(screen.getByTestId('tarjeta-pago-aprobado')).toBeTruthy();
+  });
+
+  test('AT-05-001: recuperación tras reiniciar: un pedido con pago pendiente ofrece «Verificar pago»', async () => {
+    let estadoPago = 'PENDIENTE';
+    const app = await abrirComo(usuarioAndres, '/consumidor/pedido/ped-1a2b3c4d', {
+      'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: pedidoApi({ metodoPago: 'EN_LINEA', estadoPago, pago: { estado: 'PENDIENTE', referencia: 'AGT-1' } }) }],
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => { estadoPago = 'APROBADO'; return verificado('APROBADO'); },
+    });
+    await pulsar('Verificar pago');
+    expect(await screen.findByText(/Pago aprobado/)).toBeTruthy();
+    expect(app.llamadas.find((l) => l.clave === 'POST /pagos/pedidos/ped-1a2b3c4d/verificar').cuerpo).toEqual({});
+  });
+
+  test('AT-05-001: sin conexión al verificar, no inventa un estado', async () => {
+    await abrirComo(usuarioAndres, '/consumidor/pedido/ped-1a2b3c4d', {
+      'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: pedidoApi({ metodoPago: 'EN_LINEA', estadoPago: 'PENDIENTE', pago: { estado: 'PENDIENTE' } }) }],
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => 'SIN_RED',
+    });
+    await pulsar('Verificar pago');
+    expect(await screen.findByText(/Sin conexión: no se pudo confirmar el pago/)).toBeTruthy();
+    expect(screen.queryByText(/Pago aprobado/)).toBeNull();
+  });
+
+  test('AT-05-001: con la app abierta, el enlace agrotech://consumidor/pago?id=… lleva al pedido en curso y lo verifica con ese id', async () => {
+    await guardarMeta('dueno_local', usuarioAndres.id);
+    await recordarPagoEnCurso('ped-1a2b3c4d');
+    const app = await abrirComo(usuarioAndres, '/consumidor', {
+      'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: enLinea('APROBADO') }],
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => verificado('APROBADO'),
+    });
+    await act(async () => router.push('/consumidor/pago?id=tx-9'));
+    await waitFor(() => expect(app.getPathname()).toBe('/consumidor/pedido/ped-1a2b3c4d'));
+    expect(await screen.findByText(/Pago aprobado/)).toBeTruthy();
+    expect(app.llamadas.find((l) => l.clave === 'POST /pagos/pedidos/ped-1a2b3c4d/verificar').cuerpo).toEqual({ idTransaccion: 'tx-9' });
+  });
+
+  test('AT-05-001: arranque en frío por el enlace de retorno: tras leer la sesión abre el pedido en curso y lo verifica', async () => {
+    // Los datos locales son de esta cuenta (ERR-23): si no, se borrarían al restaurar la sesión.
+    await guardarMeta('dueno_local', usuarioAndres.id);
+    await recordarPagoEnCurso('ped-1a2b3c4d');
+    reiniciarUrlInicialParaPruebas();
+    const urlInicial = jest.spyOn(Linking, 'getInitialURL').mockResolvedValue('agrotech://consumidor/pago?id=tx-9');
+    try {
+      // La app arranca sin ruta (como tras un arranque en frío): el enlace se recupera al montarse el grupo /consumidor.
+      global.__almacenSeguro.set('agrotech.sesion', JSON.stringify(sesionDe(usuarioAndres)));
+      const llamadas = apiFalsa({
+        'GET /auth/yo': () => [200, { usuario: usuarioAndres }],
+        'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: enLinea('APROBADO') }],
+        'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => verificado('APROBADO'),
+      });
+      const render = await renderRouter('./src/app', { initialUrl: '/' });
+      await waitFor(() => expect(render.getPathname()).toBe('/consumidor/pedido/ped-1a2b3c4d'));
+      expect(await screen.findByText(/Pago aprobado/)).toBeTruthy();
+      expect(llamadas.find((l) => l.clave === 'POST /pagos/pedidos/ped-1a2b3c4d/verificar').cuerpo).toEqual({ idTransaccion: 'tx-9' });
+    } finally {
+      urlInicial.mockRestore();
+    }
+  });
+
+  test('AT-05-001: un enlace de retorno sin pago en curso no abre nada ni llama al backend', async () => {
+    await olvidarPagoEnCurso();
+    const app = await abrirComo(usuarioAndres, '/consumidor', {});
+    await act(async () => router.push('/consumidor/pago?id=tx-9'));
+    await waitFor(() => expect(app.getPathname()).toBe('/consumidor/pedidos'));
+    expect(app.llamadas.some((l) => l.clave.includes('/verificar'))).toBe(false);
   });
 
   test('pago rechazado: ofrece reintentar o cambiar a contra entrega', async () => {
@@ -242,6 +388,7 @@ describe('CU-22 · Pago en línea con Wompi (AGRO-21)', () => {
         pedido = enLinea('RECHAZADO');
         return [201, { pago: { referencia: 'AGT-1', estado: 'PENDIENTE' }, urlCheckout: 'https://checkout.wompi.co/p/?x' }];
       },
+      'POST /pagos/pedidos/ped-1a2b3c4d/verificar': () => verificado('RECHAZADO'),
       'PATCH /pedidos/ped-1a2b3c4d/pago': () => {
         pedido = pedidoApi();
         return [200, { pedido }];
@@ -285,11 +432,11 @@ describe('CU-13 · Gestionar pedidos del productor (AGRO-9 / AGRO-19)', () => {
         return [200, { pedido }];
       },
     });
-    await pulsar('✔ Aceptar pedido');
+    await pulsar('Aceptar pedido');
     expect(await screen.findByLabelText('Estado: Aceptado, paso 2 de 4')).toBeTruthy();
-    await pulsar('🚚 Marcar en camino');
+    await pulsar('Marcar en camino');
     expect(await screen.findByLabelText('Estado: En camino, paso 3 de 4')).toBeTruthy();
-    await pulsar('✅ Marcar entregado');
+    await pulsar('Marcar entregado');
     expect(await screen.findByLabelText('Estado: Entregado, paso 4 de 4')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Marcar/ })).toBeNull();
 
@@ -306,7 +453,7 @@ describe('CU-13 · Gestionar pedidos del productor (AGRO-9 / AGRO-19)', () => {
         return [200, { pedido }];
       },
     });
-    await pulsar('✖ Rechazar');
+    await pulsar('Rechazar');
     await pulsar('Confirmar rechazo');
     expect(await screen.findByText('Escriba el motivo para el consumidor.')).toBeTruthy();
     expect(app.llamadas.filter((l) => l.clave.startsWith('PATCH'))).toHaveLength(0);
@@ -323,8 +470,8 @@ describe('CU-13 · Gestionar pedidos del productor (AGRO-9 / AGRO-19)', () => {
       'GET /pedidos/ped-1a2b3c4d': () => [200, { pedido: pedidoApi({ metodoPago: 'EN_LINEA', estadoPago: 'PENDIENTE' }) }],
     });
     expect(await screen.findByTestId('aviso-espera-pago')).toBeTruthy();
-    expect(boton('✔ Aceptar pedido')).toBeDisabled();
-    expect(boton('✖ Rechazar')).not.toBeDisabled();
+    expect(boton('Aceptar pedido')).toBeDisabled();
+    expect(boton('Rechazar')).not.toBeDisabled();
   });
 
   test('conflicto de versión: informa y recarga el pedido', async () => {
@@ -333,7 +480,7 @@ describe('CU-13 · Gestionar pedidos del productor (AGRO-9 / AGRO-19)', () => {
       'GET /pedidos/ped-1a2b3c4d': () => { lecturas += 1; return [200, { pedido: pedidoApi() }]; },
       'PATCH /pedidos/ped-1a2b3c4d/estado': () => [409, { error: { codigo: 'CONFLICTO_VERSION', mensaje: 'El pedido cambió mientras lo veía. Revise los datos.' } }],
     });
-    await pulsar('✔ Aceptar pedido');
+    await pulsar('Aceptar pedido');
     expect(await screen.findByText('El pedido cambió mientras lo veía. Revise los datos.')).toBeTruthy();
     await waitFor(() => expect(lecturas).toBeGreaterThanOrEqual(2));
   });

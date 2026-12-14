@@ -38,6 +38,8 @@ class ReporteroCP {
       esperado: test.expectedStatus,
       duracionMs: result.duration,
       mediciones,
+      // Quita los códigos de color ANSI (ESC[…m) del mensaje: el carácter de control es intencionado.
+      // eslint-disable-next-line no-control-regex
       error: result.error ? String(result.error.message || '').split('\n')[0].replace(/\u001b\[[0-9;]*m/g, '').slice(0, 200) : null,
     });
   }

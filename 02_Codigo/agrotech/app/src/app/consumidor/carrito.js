@@ -6,6 +6,9 @@ import { CampoTexto } from '../../componentes/CampoTexto';
 import { Cantidad } from '../../componentes/Cantidad';
 import { Opciones } from '../../componentes/Opciones';
 import { Aviso } from '../../componentes/Aviso';
+import { EstadoVacio } from '../../componentes/EstadoVacio';
+import { Icono } from '../../componentes/Icono';
+import { Precio } from '../../componentes/Precio';
 import { FotoProducto } from '../../componentes/TarjetaProducto';
 import { api } from '../../api/cliente';
 import { useCarrito } from '../../carrito/CarritoContext';
@@ -13,17 +16,18 @@ import { useConexion } from '../../hooks/useConexion';
 import { unidad as datosUnidad } from '../../datos/catalogo';
 import { formatoCantidad, formatoPesos, leerNumero } from '../../utilidades/formato';
 import { mensajeDeError } from '../../validacion/cuenta';
-import { colores, espacio, texto } from '../../tema/tema';
+import { colores, elevacion, espacio, grosor, medida, radio, tamanoIcono, tipo } from '../../tema/tema';
 
-const FRANJAS = [{ valor: 'MANANA', texto: 'Mañana', icono: '🌅' }, { valor: 'TARDE', texto: 'Tarde', icono: '🌇' }];
+const FRANJAS = [{ valor: 'MANANA', texto: 'Mañana', icono: 'manana' }, { valor: 'TARDE', texto: 'Tarde', icono: 'tarde' }];
 const METODOS = [
-  { valor: 'CONTRA_ENTREGA', texto: 'Contra entrega', icono: '💵' },
-  { valor: 'EN_LINEA', texto: 'En línea (tarjeta, PSE, Nequi)', icono: '💳' },
+  { valor: 'CONTRA_ENTREGA', texto: 'Contra entrega', icono: 'efectivo', detalle: 'Paga al productor cuando reciba el pedido.' },
+  { valor: 'EN_LINEA', texto: 'En línea (tarjeta, PSE, Nequi)', icono: 'tarjeta', detalle: 'En la página segura de Wompi, después de confirmar. El productor acepta el pedido cuando el pago esté aprobado.' },
 ];
 
 /**
  * CU-04 · Confirmar pedido (wireframe 4). Muestra un bloque por productor (se crea un pedido por cada uno),
  * pide punto y franja de entrega y método de pago (RF-21), y confirma con la clave de idempotencia del carrito.
+ * El total y «Confirmar pedido» quedan fijos abajo: siempre se ve cuánto se paga antes de confirmar.
  */
 export default function Carrito() {
   const router = useRouter();
@@ -62,7 +66,7 @@ export default function Carrito() {
       subir();
       if (err.codigo === 'STOCK_INSUFICIENTE' && err.detalles) {
         carrito.ajustarDisponibles(err.detalles.productos);
-        const lista = err.detalles.productos.map((p) => `${p.nombre || 'Un producto'}: hay ${formatoCantidad(p.disponible)}`).join(' · ');
+        const lista = err.detalles.productos.map((p) => `${p.nombre || 'Un producto'}: hay ${formatoCantidad(p.disponible)}`).join('; ');
         return setAviso({ tipo: 'error', mensaje: `${err.message} ${lista}. Ya ajustamos su carrito.` });
       }
       if (err.codigo === 'SIN_CONEXION') {
@@ -76,9 +80,9 @@ export default function Carrito() {
   if (!carrito.cantidadProductos) {
     return (
       <View style={styles.vacio}>
-        <Text style={styles.vacioIcono} importantForAccessibility="no">🛒</Text>
-        <Text style={styles.vacioTexto}>Su carrito está vacío.</Text>
-        <BotonGrande titulo="Ver catálogo" onPress={() => router.replace('/consumidor')} />
+        <EstadoVacio icono="carrito" titulo="Su carrito está vacío." mensaje="Elija productos del catálogo y agréguelos aquí.">
+          <BotonGrande titulo="Ver catálogo" icono="buscar" onPress={() => router.replace('/consumidor')} />
+        </EstadoVacio>
       </View>
     );
   }
@@ -93,16 +97,25 @@ export default function Carrito() {
         ) : null}
 
         {carrito.grupos.map((g, i) => (
-          <View key={g.productor.id} style={styles.grupo}>
-            <Text style={styles.grupoTitulo}>Pedido {i + 1} · {g.productor.nombre}</Text>
+          <View key={g.productor.id} style={styles.tarjeta}>
+            <View style={styles.grupoCabecera} accessible accessibilityRole="header" accessibilityLabel={`Pedido ${i + 1} de ${g.productor.nombre}`}>
+              <Icono nombre="productor" tamano={tamanoIcono.m} color={colores.primarioOscuro} />
+              <View style={styles.grupoTexto}>
+                <Text style={styles.grupoRotulo}>Pedido {i + 1}</Text>
+                <Text style={styles.grupoTitulo}>{g.productor.nombre}</Text>
+              </View>
+            </View>
             {g.lineas.map((l) => {
               const u = datosUnidad(l.producto.unidad);
               return (
                 <View key={l.producto.id} style={styles.linea}>
                   <FotoProducto uri={l.producto.miniaturaUrl} codigoCategoria={l.producto.categoria} style={styles.foto} />
                   <View style={styles.lineaCuerpo}>
-                    <Text style={styles.nombre}>{l.producto.nombre}</Text>
-                    <Text style={styles.detalle}>{formatoPesos(l.producto.precio)} / {u.nombre} · {formatoPesos(l.cantidad * l.producto.precio)}</Text>
+                    <View style={styles.lineaTitulo}>
+                      <Text style={styles.nombre}>{l.producto.nombre}</Text>
+                      <Text style={styles.lineaTotal}>{formatoPesos(l.cantidad * l.producto.precio)}</Text>
+                    </View>
+                    <Text style={styles.detalle}>{formatoPesos(l.producto.precio)} por {u.singular}</Text>
                     <Cantidad
                       etiqueta={`Cantidad (${u.plural})`}
                       etiquetaAccesible={`Cantidad de ${l.producto.nombre} en ${u.plural}`}
@@ -117,45 +130,72 @@ export default function Carrito() {
                 </View>
               );
             })}
-            <Text style={styles.subtotal}>Subtotal: {formatoPesos(g.subtotal)}</Text>
+            <View style={styles.subtotal}>
+              <Text style={styles.subtotalEtiqueta}>Subtotal</Text>
+              <Text style={styles.subtotalValor}>{formatoPesos(g.subtotal)}</Text>
+            </View>
           </View>
         ))}
 
-        <Text style={styles.total} testID="total-carrito">Total: {formatoPesos(carrito.total)}</Text>
+        <View style={styles.tarjeta}>
+          <Text style={styles.seccion} accessibilityRole="header">Entrega</Text>
+          <CampoTexto etiqueta="Punto de entrega" value={punto} onChangeText={setPunto} error={errores.puntoEntrega} placeholder="Ej.: Parque principal de Pamplonita" />
+          <Opciones etiqueta="Franja" opciones={FRANJAS} valor={franja} onCambiar={setFranja} error={errores.franjaEntrega} />
+        </View>
 
-        <Text style={styles.seccion}>Entrega</Text>
-        <CampoTexto etiqueta="Punto de entrega" value={punto} onChangeText={setPunto} error={errores.puntoEntrega} placeholder="Ej.: Parque principal de Pamplonita" />
-        <Opciones etiqueta="Franja" opciones={FRANJAS} valor={franja} onCambiar={setFranja} error={errores.franjaEntrega} />
-
-        <Text style={styles.seccion}>Pago</Text>
-        <Opciones opciones={METODOS} valor={metodo} onCambiar={setMetodo} />
-        <Text style={styles.ayuda}>
-          {metodo === 'EN_LINEA'
-            ? 'Después de confirmar pagará en la página segura de Wompi. El productor acepta el pedido cuando el pago esté aprobado.'
-            : 'Paga al productor cuando reciba el pedido.'}
-        </Text>
-
-        <BotonGrande titulo={enviando ? 'Confirmando…' : 'Confirmar pedido'} onPress={confirmar} deshabilitado={enviando || !enLinea} />
+        <View style={styles.tarjeta}>
+          <Text style={styles.seccion} accessibilityRole="header">Pago</Text>
+          <Opciones opciones={METODOS} valor={metodo} onCambiar={setMetodo} apilado />
+          <View style={styles.nota}>
+            <Icono nombre="seguro" tamano={tamanoIcono.m} color={colores.primarioOscuro} />
+            <Text style={styles.ayuda}>AgroTech no ve ni guarda los datos de su tarjeta.</Text>
+          </View>
+        </View>
       </ScrollView>
+
+      <View style={styles.barra}>
+        <View style={styles.barraTotal}>
+          <Text style={styles.totalEtiqueta}>Total</Text>
+          <Precio valor={carrito.total} tamano="grande" testID="total-carrito" />
+        </View>
+        <BotonGrande titulo={enviando ? 'Confirmando…' : 'Confirmar pedido'} icono="aprobado" onPress={confirmar} deshabilitado={enviando || !enLinea} />
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  contenido: { padding: espacio.m, paddingBottom: espacio.xl },
-  vacio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: espacio.l, backgroundColor: colores.fondo },
-  vacioIcono: { fontSize: 56 },
-  vacioTexto: { fontSize: texto.base, color: colores.textoSecundario, marginVertical: espacio.m },
-  grupo: { borderWidth: 1, borderColor: colores.borde, borderRadius: 14, padding: espacio.m, marginBottom: espacio.m },
-  grupoTitulo: { fontSize: texto.base, fontWeight: '800', color: colores.primario, marginBottom: espacio.s },
+  pantalla: { flex: 1, backgroundColor: colores.superficie },
+  contenido: { padding: espacio.m, paddingBottom: espacio.l, gap: espacio.m },
+  vacio: { flex: 1, justifyContent: 'center', padding: espacio.m, backgroundColor: colores.fondo },
+  tarjeta: { backgroundColor: colores.fondo, borderRadius: radio.tarjeta, padding: espacio.m },
+  grupoCabecera: {
+    flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingBottom: espacio.s + espacio.xs, marginBottom: espacio.s + espacio.xs,
+    borderBottomWidth: grosor.fino, borderBottomColor: colores.divisor,
+  },
+  grupoTexto: { flex: 1 },
+  grupoRotulo: { ...tipo.pequeno },
+  grupoTitulo: { ...tipo.titulo },
   linea: { flexDirection: 'row', gap: espacio.m, marginBottom: espacio.s },
-  foto: { width: 72, height: 72, borderRadius: 10 },
-  lineaCuerpo: { flex: 1 },
-  nombre: { fontSize: texto.base, fontWeight: '700', color: colores.texto },
-  detalle: { fontSize: texto.pequeno, color: colores.textoSecundario, marginBottom: espacio.xs },
-  subtotal: { fontSize: texto.base, fontWeight: '700', color: colores.texto, textAlign: 'right' },
-  total: { fontSize: texto.grande, fontWeight: '800', color: colores.texto, textAlign: 'right', marginBottom: espacio.m },
-  seccion: { fontSize: texto.titulo, fontWeight: '800', color: colores.primario, marginTop: espacio.s, marginBottom: espacio.s },
-  ayuda: { fontSize: texto.pequeno, color: colores.textoSecundario, marginTop: -espacio.s, marginBottom: espacio.m },
+  foto: { width: medida.fotoMiniatura, height: medida.fotoMiniatura, borderRadius: radio.control },
+  lineaCuerpo: { flex: 1, minWidth: 0 },
+  lineaTitulo: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: espacio.s },
+  nombre: { ...tipo.cuerpoFuerte, flexShrink: 1 },
+  lineaTotal: { ...tipo.cuerpoFuerte },
+  detalle: { ...tipo.pequeno, marginBottom: espacio.xs },
+  subtotal: {
+    flexDirection: 'row', justifyContent: 'space-between', paddingTop: espacio.s + espacio.xs,
+    borderTopWidth: grosor.fino, borderTopColor: colores.divisor,
+  },
+  subtotalEtiqueta: { ...tipo.cuerpo, color: colores.textoSecundario },
+  subtotalValor: { ...tipo.cuerpoFuerte },
+  seccion: { ...tipo.titulo, marginBottom: espacio.s + espacio.xs },
+  nota: { flexDirection: 'row', gap: espacio.s, alignItems: 'flex-start' },
+  ayuda: { ...tipo.pequeno, flex: 1 },
+  barra: {
+    backgroundColor: colores.fondo, paddingHorizontal: espacio.m, paddingTop: espacio.s, paddingBottom: espacio.s,
+    borderTopWidth: grosor.fino, borderTopColor: colores.divisor, ...elevacion.barra,
+  },
+  barraTotal: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espacio.xs, paddingTop: espacio.xs },
+  totalEtiqueta: { ...tipo.cuerpoFuerte, color: colores.textoSecundario },
 });

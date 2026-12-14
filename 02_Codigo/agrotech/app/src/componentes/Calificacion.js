@@ -7,21 +7,41 @@ import { api } from '../api/cliente';
 import { useConexion } from '../hooks/useConexion';
 import { useSincronizacion } from '../sync/SincronizacionContext';
 import { mensajeDeError } from '../validacion/cuenta';
-import { colores, espacio, texto, toque } from '../tema/tema';
+import { Icono } from './Icono';
+import { colores, espacio, grosor, radio, tamanoIcono, texto, tipo, toque } from '../tema/tema';
 
 const TEXTOS = ['', 'Muy malo', 'Malo', 'Regular', 'Bueno', 'Excelente'];
 export const MAX_COMENTARIO = 300;
 
-/** Estrellas de solo lectura: "★★★★☆ 4,5 (12)". El número siempre acompaña al símbolo (RNF-02). */
+/** Cinco iconos para un promedio: llenas, una media si la fracción está entre 0,25 y 0,75, y vacías. */
+export function iconosEstrellas(promedio) {
+  const p = Math.max(0, Math.min(5, Number(promedio) || 0));
+  let llenas = Math.floor(p);
+  const fraccion = p - llenas;
+  if (fraccion >= 0.75) llenas += 1;
+  const media = fraccion >= 0.25 && fraccion < 0.75 ? 1 : 0;
+  return [...Array(llenas).fill('estrella'), ...Array(media).fill('estrellaMedia'), ...Array(5 - llenas - media).fill('estrellaVacia')];
+}
+
+/**
+ * Estrellas de solo lectura: cinco iconos y la cifra «4,5 (12)». El número siempre acompaña al símbolo (RNF-02).
+ * La estrella llena va en ámbar tostado (3:1 como gráfico) y la vacía con el color del borde.
+ */
 export function Estrellas({ promedio, total, tamano = texto.base }) {
-  const llenas = Math.round(promedio || 0);
+  const grande = tamano >= texto.grande;
+  const cifra = `${promedio !== undefined && promedio !== null ? String(promedio).replace('.', ',') : ''}${total !== undefined ? ` (${total})` : ''}`.trim();
   return (
-    <Text style={{ fontSize: tamano, color: colores.texto }} accessibilityLabel={total === 0 ? 'Sin calificaciones' : `${String(promedio).replace('.', ',')} de 5 estrellas${total !== undefined ? `, ${total} opiniones` : ''}`}>
-      <Text style={{ color: '#B26A00' }}>{'★'.repeat(llenas)}</Text>
-      <Text style={{ color: '#BDBDBD' }}>{'★'.repeat(5 - llenas)}</Text>
-      {promedio !== undefined && promedio !== null ? ` ${String(promedio).replace('.', ',')}` : ''}
-      {total !== undefined ? ` (${total})` : ''}
-    </Text>
+    <View
+      style={styles.estrellas}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={total === 0 ? 'Sin calificaciones' : `${String(promedio).replace('.', ',')} de 5 estrellas${total !== undefined ? `, ${total} opiniones` : ''}`}
+    >
+      {iconosEstrellas(promedio).map((nombre, i) => (
+        <Icono key={i} nombre={nombre} tamano={grande ? tamanoIcono.l : tamanoIcono.s} color={nombre === 'estrellaVacia' ? colores.estrellaVacia : colores.estrella} />
+      ))}
+      {cifra ? <Text style={[styles.cifra, grande && styles.cifraGrande]}>{cifra}</Text> : null}
+    </View>
   );
 }
 
@@ -45,7 +65,12 @@ export function CalificarPedido({ pedido, enCola, onCalificado }) {
         <Text style={styles.titulo}>Su calificación</Text>
         <Estrellas promedio={hecha.puntuacion} tamano={texto.grande} />
         {hecha.comentario ? <Text style={styles.comentario}>“{hecha.comentario}”</Text> : null}
-        {enCola ? <Text style={styles.pendiente}>⏳ Se enviará cuando haya señal.</Text> : <Text style={styles.nota}>¡Gracias! Ayuda a otros compradores.</Text>}
+        {enCola ? (
+          <View style={styles.pendienteFila}>
+            <Icono nombre="espera" tamano={tamanoIcono.s} color={colores.sinSenalTexto} />
+            <Text style={styles.pendiente}>Se enviará cuando haya señal.</Text>
+          </View>
+        ) : <Text style={styles.nota}>¡Gracias! Ayuda a otros compradores.</Text>}
       </View>
     );
   }
@@ -79,7 +104,7 @@ export function CalificarPedido({ pedido, enCola, onCalificado }) {
 
   return (
     <View style={styles.caja} testID="calificar">
-      <Text style={styles.titulo}>⭐ ¿Cómo le fue con {pedido.productor.nombre}?</Text>
+      <Text style={styles.titulo}>¿Cómo le fue con {pedido.productor.nombre}?</Text>
       <View style={styles.fila} accessibilityRole="radiogroup" accessibilityLabel="Calificación">
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable
@@ -89,9 +114,9 @@ export function CalificarPedido({ pedido, enCola, onCalificado }) {
             accessibilityState={{ checked: puntuacion === n, selected: puntuacion === n }}
             onPress={() => { setPuntuacion(n); setError(null); }}
             style={styles.estrella}
-            hitSlop={4}
+            hitSlop={espacio.xs}
           >
-            <Text style={[styles.estrellaTexto, n <= puntuacion && styles.estrellaActiva]}>★</Text>
+            <Icono nombre={n <= puntuacion ? 'estrella' : 'estrellaVacia'} tamano={tamanoIcono.xl} color={n <= puntuacion ? colores.estrella : colores.estrellaVacia} />
           </Pressable>
         ))}
       </View>
@@ -104,14 +129,19 @@ export function CalificarPedido({ pedido, enCola, onCalificado }) {
 }
 
 const styles = StyleSheet.create({
-  caja: { borderWidth: 2, borderColor: '#d6b656', backgroundColor: '#FFF8E1', borderRadius: 14, padding: espacio.m, marginBottom: espacio.m },
-  titulo: { fontSize: texto.titulo, fontWeight: '800', color: colores.texto, marginBottom: espacio.xs },
-  fila: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: espacio.xs },
+  estrellas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espacio.xxs },
+  cifra: { ...tipo.pequenoFuerte, marginLeft: espacio.xs },
+  cifraGrande: { ...tipo.cuerpoFuerte },
+  caja: {
+    backgroundColor: colores.maizClaro, borderRadius: radio.tarjeta, padding: espacio.m, marginBottom: espacio.m, gap: espacio.xs,
+    borderLeftWidth: grosor.franja, borderLeftColor: colores.maiz,
+  },
+  titulo: { ...tipo.titulo },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginVertical: espacio.xs },
   estrella: { minWidth: toque.minimo, minHeight: toque.minimo, alignItems: 'center', justifyContent: 'center' },
-  estrellaTexto: { fontSize: 40, color: '#BDBDBD' },
-  estrellaActiva: { color: '#B26A00' },
-  significado: { fontSize: texto.base, fontWeight: '700', color: colores.texto, textAlign: 'center', marginBottom: espacio.s },
-  comentario: { fontSize: texto.base, color: colores.texto, fontStyle: 'italic', marginTop: espacio.xs },
-  nota: { fontSize: texto.pequeno, color: colores.textoSecundario, marginTop: espacio.xs },
-  pendiente: { fontSize: texto.pequeno, color: colores.sinSenalTexto, fontWeight: '700', marginTop: espacio.xs },
+  significado: { ...tipo.cuerpoFuerte, textAlign: 'center', marginBottom: espacio.s },
+  comentario: { ...tipo.cuerpo, fontStyle: 'italic' },
+  nota: { ...tipo.pequeno },
+  pendienteFila: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs },
+  pendiente: { ...tipo.pequenoFuerte, color: colores.sinSenalTexto, flexShrink: 1 },
 });

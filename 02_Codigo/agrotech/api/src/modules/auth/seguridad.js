@@ -33,10 +33,13 @@ function createTokens({ secreto, expiraEn }) {
       return { token, tipo: 'Bearer', expiraEn: new Date(exp * 1000).toISOString() };
     },
 
-    /** Devuelve { id, rol, sv } o lanza el error de jsonwebtoken (TokenExpiredError, JsonWebTokenError). */
+    /**
+     * Devuelve { id, rol, sv, exp } o lanza el error de jsonwebtoken (TokenExpiredError, JsonWebTokenError).
+     * exp (segundos UNIX) permite al servidor WebSocket cerrar la conexión cuando el token vence (SEG-01).
+     */
     verificar(token) {
       const datos = jwt.verify(token, secreto, { algorithms: ['HS256'], issuer: EMISOR, audience: AUDIENCIA });
-      return { id: datos.sub, rol: datos.rol, sv: datos.sv || 0 };
+      return { id: datos.sub, rol: datos.rol, sv: datos.sv || 0, exp: datos.exp };
     },
   };
 }

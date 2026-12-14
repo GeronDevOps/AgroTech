@@ -55,15 +55,34 @@ function createSyncRepository({ pool }) {
       return rows;
     },
 
-    /** Ids que ya no deben estar en la copia local (pausados, retirados o de cuentas suspendidas). */
+    /**
+     * Ids que ya no deben estar en la copia local (pausados, retirados o de cuentas suspendidas).
+     * R-09: suspender una cuenta no toca sus productos, así que también cuenta el cambio de estado de la cuenta
+     * (u.estado_cambiado_en, migración 007).
+     */
     async productosRetirados({ idUsuario, desde }) {
       const { rows } = await pool.query(
         `SELECT p.id_producto FROM producto p JOIN usuario u ON u.id_usuario = p.id_productor
-         WHERE p.actualizado_en > $2
+         WHERE (p.actualizado_en > $2 OR u.estado_cambiado_en > $2)
            AND NOT ((p.id_productor = $1 AND p.estado <> 'INACTIVA') OR ${VISIBLE})`,
         [idUsuario, desde],
       );
       return rows.map((r) => r.id_producto);
+    },
+
+    /**
+     * R-09: productos visibles sin cambios propios cuya cuenta cambió de estado después de `desde` (p. ej. un
+     * productor reactivado): el cursor por producto no los vería y la copia local no los repondría.
+     */
+    async productosRepuestos({ idUsuario, desde }) {
+      const { rows } = await pool.query(
+        `${SELECT_PRODUCTO.replace('SELECT p.id_producto', `SELECT ${CURSOR_TS} AS cursor_ts, p.id_producto`)}
+         WHERE u.estado_cambiado_en > $2 AND p.actualizado_en <= $2
+           AND ((p.id_productor = $1 AND p.estado <> 'INACTIVA') OR ${VISIBLE})
+         ORDER BY p.actualizado_en, p.id_producto`,
+        [idUsuario, desde],
+      );
+      return rows;
     },
 
     /** Pedidos del usuario (como consumidor o productor): todos los cambiados desde `desde`, o los últimos 100. */

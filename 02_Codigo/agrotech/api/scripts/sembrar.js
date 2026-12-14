@@ -37,14 +37,24 @@ const CONSUMIDORES = [
   { clave: 'andres', nombres: 'Andrés', apellidos: 'Contreras', telefono: '3205550000', municipio: 'Cúcuta' },
   { clave: 'maria', nombres: 'María', apellidos: 'Ortega', telefono: '3215551111', municipio: 'Pamplona' },
 ];
+// Datos de demostración. Las fotos de `semilla/` son de referencia, no de la cosecha publicada: cada descripción lo dice
+// y, cuando la licencia lo exige (CC BY y CC BY-SA), lleva la atribución. Fuentes y licencias: semilla/ATRIBUCIONES.md.
+const REFERENCIA = 'Foto de referencia: no es la cosecha publicada.';
 const PRODUCTOS = [
-  { clave: 'cafe', de: 'rosa', foto: 'cafe', nombre: 'Café pergamino seco', categoria: 'CAFE_CACAO', unidad: 'kg', precio: 21500, stock: 80, descripcion: 'Secado al sol, cosecha de octubre.' },
-  { clave: 'mora', de: 'rosa', foto: 'mora', nombre: 'Mora de castilla', categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 30, descripcion: 'Recogida esta semana.' },
-  { clave: 'papa', de: 'rosa', foto: 'papa', nombre: 'Papa pastusa', categoria: 'TUBERCULOS', unidad: 'bulto', precio: 85000, stock: 20, descripcion: 'Bulto de 50 kg, lavada.' },
-  { clave: 'cebolla', de: 'luis', foto: 'cebolla', nombre: 'Cebolla junca', categoria: 'HORTALIZAS', unidad: 'arroba', precio: 32000, stock: 40, descripcion: 'Recién cortada.' },
-  { clave: 'platano', de: 'luis', foto: 'platano', nombre: 'Plátano hartón', categoria: 'PLATANO', unidad: 'kg', precio: 2800, stock: 150 },
-  { clave: 'tomate', de: 'marta', foto: 'tomate', nombre: 'Tomate chonto', categoria: 'HORTALIZAS', unidad: 'canastilla', precio: 48000, stock: 12, descripcion: 'Maduro, para mesa.' },
-  { clave: 'yuca', de: 'jorge', foto: 'yuca', nombre: 'Yuca', categoria: 'TUBERCULOS', unidad: 'arroba', precio: 28000, stock: 25 },
+  { clave: 'cafe', de: 'rosa', foto: 'cafe', nombre: 'Café pergamino seco', categoria: 'CAFE_CACAO', unidad: 'kg', precio: 21500, stock: 80,
+    descripcion: `Secado al sol, cosecha de octubre. ${REFERENCIA} «Colombian parchment coffee», Felipe Quijano, CC BY-SA 4.0, vía Wikimedia Commons; recortada y redimensionada, se comparte bajo CC BY-SA 4.0.` },
+  { clave: 'mora', de: 'rosa', foto: 'mora', nombre: 'Mora de castilla', categoria: 'FRUTAS', unidad: 'kg', precio: 4500, stock: 30,
+    descripcion: `Recogida esta semana. ${REFERENCIA} «Starr 050817-3893 Rubus glaucus», Forest y Kim Starr, CC BY 3.0, vía Wikimedia Commons; recortada y redimensionada.` },
+  { clave: 'papa', de: 'rosa', foto: 'papa', nombre: 'Papa pastusa', categoria: 'TUBERCULOS', unidad: 'bulto', precio: 85000, stock: 20,
+    descripcion: `Bulto de 50 kg, lavada. ${REFERENCIA} La foto muestra papa de otra variedad.` },
+  { clave: 'cebolla', de: 'luis', foto: 'cebolla', nombre: 'Cebolla junca', categoria: 'HORTALIZAS', unidad: 'arroba', precio: 32000, stock: 40,
+    descripcion: `Recién cortada. ${REFERENCIA}` },
+  { clave: 'platano', de: 'luis', foto: 'platano', nombre: 'Plátano hartón', categoria: 'PLATANO', unidad: 'kg', precio: 2800, stock: 150,
+    descripcion: REFERENCIA },
+  { clave: 'tomate', de: 'marta', foto: 'tomate', nombre: 'Tomate chonto', categoria: 'HORTALIZAS', unidad: 'canastilla', precio: 48000, stock: 12,
+    descripcion: `Maduro, para mesa. ${REFERENCIA}` },
+  { clave: 'yuca', de: 'jorge', foto: 'yuca', nombre: 'Yuca', categoria: 'TUBERCULOS', unidad: 'arroba', precio: 28000, stock: 25,
+    descripcion: REFERENCIA },
 ];
 /** Pedidos de ejemplo: uno en cada estado, con chat y una calificación. */
 const PEDIDOS = [

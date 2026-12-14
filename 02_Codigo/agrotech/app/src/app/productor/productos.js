@@ -11,7 +11,11 @@ import { useSesion } from '../../sesion/SesionContext';
 import { useSincronizacion } from '../../sync/SincronizacionContext';
 import { misProductosConCola } from '../../sync/superponer';
 import { mensajeDeError } from '../../validacion/cuenta';
-import { colores, espacio, texto } from '../../tema/tema';
+import { EstadoVacio } from '../../componentes/EstadoVacio';
+import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
+import { Icono } from '../../componentes/Icono';
+import { marco } from '../../tema/pantalla';
+import { colores, espacio, medida, tamanoIcono, tipo } from '../../tema/tema';
 
 /**
  * "Mis productos" (CA-03, CA-04, CA-13): publicaciones propias con su estado; un toque abre la edición.
@@ -53,9 +57,15 @@ export default function MisProductos() {
   useFocusEffect(useCallback(() => { cargar(); }, [cargar, versionSync]));
 
   const enCambio = productos ? productos.filter((p) => p.sync).length : 0;
+  const cuenta = (estado) => (productos || []).filter((p) => p.estado === estado && !(p.sync && p.sync.nueva)).length;
+  const resumen = [
+    { estado: 'ACTIVA', texto: 'activas', tipo: 'exito', icono: 'aprobado' },
+    { estado: 'AGOTADA', texto: 'agotadas', tipo: 'error', icono: 'alerta' },
+    { estado: 'PAUSADA', texto: 'pausadas', tipo: 'neutro', icono: 'pausar' },
+  ].map((r) => ({ ...r, n: cuenta(r.estado) })).filter((r) => r.n > 0);
 
   return (
-    <View style={styles.pantalla}>
+    <View style={marco.pantalla}>
       <FlatList
         data={productos || []}
         keyExtractor={(p) => p.id}
@@ -63,7 +73,15 @@ export default function MisProductos() {
         refreshControl={<RefreshControl refreshing={cargando} onRefresh={() => { sincronizar(); cargar(); }} colors={[colores.primario]} />}
         ListHeaderComponent={(
           <>
-            {publicado ? <Aviso tipo="info" mensaje={`✓ "${publicado}" quedó publicado y ya aparece en el catálogo.`} testID="aviso-publicado" /> : null}
+            {productos && productos.length ? (
+              <View style={styles.encabezado}>
+                <View style={styles.resumen} testID="resumen-inventario">
+                  {resumen.map((r) => <EtiquetaEstado key={r.estado} tipo={r.tipo} icono={r.icono} texto={`${r.n} ${r.texto}`} />)}
+                </View>
+                <BotonGrande titulo="Publicar producto" icono="publicar" compacto onPress={() => router.push('/productor/publicar')} />
+              </View>
+            ) : null}
+            {publicado ? <Aviso tipo="exito" mensaje={`"${publicado}" quedó publicado y ya aparece en el catálogo.`} testID="aviso-publicado" /> : null}
             {enCola ? (
               <Aviso tipo="sinSenal" mensaje={`"${enCola}" quedó guardado en el teléfono. Se publicará solo cuando vuelva la señal.`} testID="aviso-en-cola" />
             ) : null}
@@ -72,29 +90,30 @@ export default function MisProductos() {
             {sync.conError ? (
               <Aviso mensaje={`${sync.conError === 1 ? 'Un cambio no se pudo publicar' : `${sync.conError} cambios no se pudieron publicar`}. Toque el producto marcado "Con error" para corregirlo o descartarlo.`} testID="aviso-con-error" />
             ) : null}
-            {enCambio && !sync.conError ? <Text style={styles.nota}>Los cambios marcados ⏳ se envían solos al tener señal.</Text> : null}
+            {enCambio && !sync.conError ? (
+              <View style={styles.nota}>
+                <Icono nombre="espera" tamano={tamanoIcono.s} color={colores.textoSecundario} />
+                <Text style={styles.notaTexto}>Los cambios marcados «Pendiente por sincronizar» se envían solos al tener señal.</Text>
+              </View>
+            ) : null}
           </>
         )}
         renderItem={({ item }) => (
           <TarjetaProducto producto={item} compacta mostrarEstado onPress={() => router.push(`/productor/editar/${item.id}`)} />
         )}
         ListEmptyComponent={productos ? (
-          <View style={styles.vacio}>
-            <Text style={styles.vacioIcono} importantForAccessibility="no">🧺</Text>
-            <Text style={styles.vacioTexto}>Aún no tiene productos publicados.</Text>
-          </View>
+          <EstadoVacio icono="inventario" titulo="Aún no tiene productos publicados." mensaje="Publique su cosecha con una foto, el precio y la cantidad que tiene." />
         ) : null}
-        ListFooterComponent={<BotonGrande titulo="＋ Publicar producto" onPress={() => router.push('/productor/publicar')} />}
+        ListFooterComponent={productos && !productos.length ? <BotonGrande titulo="Publicar producto" icono="publicar" onPress={() => router.push('/productor/publicar')} /> : null}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  lista: { padding: espacio.m },
-  nota: { fontSize: texto.pequeno, color: colores.textoSecundario, marginBottom: espacio.s },
-  vacio: { alignItems: 'center', padding: espacio.xl },
-  vacioIcono: { fontSize: 48 },
-  vacioTexto: { fontSize: texto.base, color: colores.textoSecundario, marginTop: espacio.s },
+  lista: { padding: espacio.m, width: '100%', maxWidth: medida.contenidoMax, alignSelf: 'center' },
+  encabezado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s, marginBottom: espacio.s },
+  resumen: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espacio.s, flexShrink: 1 },
+  nota: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs, marginBottom: espacio.s },
+  notaTexto: { ...tipo.pequeno, flex: 1 },
 });
